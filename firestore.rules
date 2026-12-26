@@ -1,0 +1,42 @@
+rules_version = '2';
+
+// Cloud Firestore Security Rules for ProdTrack Industrial (lea-production)
+// Deploy with: firebase deploy --only firestore:rules
+//
+// NOTE: Audit logs, approval workflow entries, and revision history are
+// strictly append-only (update and delete are permanently forbidden).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Append-only immutable audit trail
+    match /audit_logs/{id} {
+      allow read, create: if true;
+      allow update, delete: if false;
+    }
+
+    // Append-only immutable approval workflow log
+    match /production_approvals/{id} {
+      allow read, create: if true;
+      allow update, delete: if false;
+    }
+
+    // Append-only immutable revision history
+    match /production_revisions/{id} {
+      allow read, create: if true;
+      allow update, delete: if false;
+    }
+
+    // Core configuration & operational collections
+    match /meta/{id} { allow read, write: if true; }
+    match /roles/{id} { allow read, write: if true; }
+    match /permissions/{id} { allow read, write: if true; }
+    match /zones/{id} { allow read, write: if true; }
+    match /production_lines/{id} { allow read, write: if true; }
+    match /shifts/{id} { allow read, write: if true; }
+    match /shortage_reasons/{id} { allow read, write: if true; }
+    match /users/{id} { allow read, write: if true; }
+    match /daily_targets/{id} { allow read, write: if true; }
+    match /hourly_targets/{id} { allow read, write: if true; }
+    match /hourly_production/{id} { allow read, write: if true; }
+    match /notifications/{id} { allow read, write: if true; }
+  }
+}
