@@ -48,7 +48,7 @@ const SYNC_COLLECTION_MAP: Array<[keyof DatabaseState, string]> = [
   ['notifications', 'notifications'],
 ];
 
-const STORAGE_KEY = 'prodtrack_industrial_db_v7';
+const STORAGE_KEY = 'prodtrack_industrial_db_v8';
 const SESSION_KEY = 'prodtrack_industrial_session_v1';
 const CHANNEL_NAME = 'prodtrack_industrial_realtime_v1';
 

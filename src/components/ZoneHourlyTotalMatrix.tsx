@@ -197,21 +197,6 @@ export const ZoneHourlyTotalMatrix: React.FC<{
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {visibleZones.length > 1 && (
-            <select
-              value={selectedZoneId}
-              onChange={(e) => setSelectedZoneId(e.target.value)}
-              className="input-field py-1.5 text-xs w-auto"
-              aria-label="Filter zone"
-            >
-              <option value="ALL">All Zones ({visibleZones.length})</option>
-              {visibleZones.map((z) => (
-                <option key={z.id} value={z.id}>
-                  {z.name}
-                </option>
-              ))}
-            </select>
-          )}
           <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
             <button
               type="button"
@@ -236,6 +221,39 @@ export const ZoneHourlyTotalMatrix: React.FC<{
           </div>
         </div>
       </div>
+
+      {/* Mobile & Desktop Zone Switcher Pills */}
+      {visibleZones.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+          <button
+            type="button"
+            onClick={() => setSelectedZoneId('ALL')}
+            className={cn(
+              'shrink-0 rounded-full px-3.5 py-2 text-xs font-bold transition-colors',
+              selectedZoneId === 'ALL'
+                ? 'bg-navy-900 text-white shadow-sm'
+                : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300',
+            )}
+          >
+            All Zones ({visibleZones.length})
+          </button>
+          {visibleZones.map((z) => (
+            <button
+              key={z.id}
+              type="button"
+              onClick={() => setSelectedZoneId(z.id)}
+              className={cn(
+                'shrink-0 rounded-full px-3.5 py-2 text-xs font-bold transition-colors',
+                selectedZoneId === z.id
+                  ? 'bg-navy-900 text-white shadow-sm'
+                  : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300',
+              )}
+            >
+              {z.zoneCode}
+            </button>
+          ))}
+        </div>
+      )}
 
       {matrixByZone.map((zm) => {
         const activeHourFilter = hourFilterByZone[zm.zone.id] ?? null;
