@@ -2,11 +2,14 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  ChevronDown,
+  ChevronUp,
   ClipboardCheck,
   Eye,
-  Factory,
+  EyeOff,
   Lock,
   ShieldCheck,
+  User as UserIcon,
   UserCheck,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
@@ -15,8 +18,58 @@ import { cn } from '@/lib/utils';
 
 type FilterTab = 'ALL' | 'ADMIN' | 'INCHARGE' | 'SUPERIOR';
 
-function getUserScopeLabel(user: User, zoneMap: Map<string, string>, lineMap: Map<string, string>): string {
-  if (user.roleCode === 'ADMIN') return 'All zones & lines • Full control';
+/** Official bespoke geometric industrial emblem for ProdTrack Industrial */
+const ProdTrackEmblem: React.FC<{ className?: string }> = ({ className }) => (
+  <svg
+    viewBox="0 0 96 96"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-label="ProdTrack Industrial Logo"
+  >
+    {/* Outer precision shield/hexagon */}
+    <path
+      d="M48 6L84 26.5V69.5L48 90L12 69.5V26.5L48 6Z"
+      fill="url(#pt-grad-bg)"
+      stroke="rgba(255,255,255,0.28)"
+      strokeWidth="2.5"
+    />
+    {/* Inner crisp frame */}
+    <path
+      d="M48 16L75 31.5V64.5L48 80L21 64.5V31.5L48 16Z"
+      fill="#0B1F3A"
+      stroke="#38BDF8"
+      strokeOpacity="0.45"
+      strokeWidth="1.5"
+    />
+    {/* Ascending industrial output bars */}
+    <rect x="30" y="50" width="9" height="17" rx="2" fill="#93C5FD" />
+    <rect x="43.5" y="40" width="9" height="27" rx="2" fill="#FFFFFF" />
+    <rect x="57" y="29" width="9" height="38" rx="2" fill="#38BDF8" />
+    {/* Live trend chevron line */}
+    <path
+      d="M28 45L44 33L52 38L68 23"
+      stroke="#34D399"
+      strokeWidth="3.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <circle cx="68" cy="23" r="3.5" fill="#34D399" />
+    <defs>
+      <linearGradient id="pt-grad-bg" x1="12" y1="6" x2="84" y2="90" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#1E3A5F" />
+        <stop offset="1" stopColor="#061224" />
+      </linearGradient>
+    </defs>
+  </svg>
+);
+
+function getUserScopeLabel(
+  user: User,
+  zoneMap: Map<string, string>,
+  lineMap: Map<string, string>,
+): string {
+  if (user.roleCode === 'ADMIN') return 'All Zones & Lines • Full Access';
   if (user.roleCode === 'INCHARGE') {
     const zNames = (user.assignedZoneIds || []).map((id) => zoneMap.get(id)).filter(Boolean);
     if (zNames.length > 0) return zNames.join(', ');
@@ -32,8 +85,10 @@ export const LoginPage: React.FC = () => {
   const { db, login, pushToast } = useApp();
   const [identifier, setIdentifier] = useState('ADM-001');
   const [password, setPassword] = useState('Password@123');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [filterTab, setFilterTab] = useState<FilterTab>('ALL');
+  const [directoryOpen, setDirectoryOpen] = useState(true);
 
   const zoneMap = useMemo(
     () => new Map(db.zones.map((z) => [z.id, z.zoneCode])),
@@ -107,236 +162,317 @@ export const LoginPage: React.FC = () => {
       return {
         label: 'Main Admin',
         icon: ShieldCheck,
-        tone: 'border-navy-200 hover:border-navy-600 hover:bg-navy-50/70',
+        tone: 'border-navy-200 bg-white hover:border-navy-700 hover:bg-navy-50/70',
+        badge: 'bg-navy-900 text-white',
       };
     }
     if (user.roleCode === 'INCHARGE') {
       return {
         label: 'Zone In-charge',
         icon: ClipboardCheck,
-        tone: 'border-emerald-200 hover:border-emerald-500 hover:bg-emerald-50/60',
+        tone: 'border-emerald-200 bg-white hover:border-emerald-500 hover:bg-emerald-50/60',
+        badge: 'bg-emerald-600 text-white',
       };
     }
     if (user.accessLevel === 'VIEW_ONLY') {
       return {
         label: 'View Only',
         icon: Eye,
-        tone: 'border-slate-200 hover:border-slate-500 hover:bg-slate-50',
+        tone: 'border-slate-200 bg-white hover:border-slate-500 hover:bg-slate-50',
+        badge: 'bg-slate-500 text-white',
       };
     }
     return {
       label: 'Line Supervisor',
       icon: UserCheck,
-      tone: 'border-blue-200 hover:border-blue-500 hover:bg-blue-50/60',
+      tone: 'border-blue-200 bg-white hover:border-blue-500 hover:bg-blue-50/60',
+      badge: 'bg-blue-600 text-white',
     };
   };
 
   return (
-    <div className="min-h-[100dvh] bg-navy-50 flex flex-col lg:flex-row">
-      {/* Compact Brand Header on Mobile / Full Panel on Desktop */}
-      <div className="lg:w-[44%] xl:w-[46%] bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800 text-white px-5 py-4 sm:px-8 sm:py-6 lg:p-12 flex flex-col justify-between relative overflow-hidden shrink-0">
-        <div className="hidden lg:block absolute -top-24 -right-24 h-80 w-80 rounded-full bg-white/5 blur-3xl pointer-events-none" />
-        <div className="hidden lg:block absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-blue-400/10 blur-3xl pointer-events-none" />
+    <div className="min-h-[100dvh] bg-[#F1F5F9] flex flex-col lg:flex-row">
+      {/* ================================================================
+          OFFICIAL CORPORATE BRAND PANEL (Large Centered Logo)
+         ================================================================ */}
+      <div
+        className="lg:w-[44%] xl:w-[45%] bg-[#08172E] text-white relative overflow-hidden shrink-0 flex flex-col justify-between px-6 py-7 sm:px-8 sm:py-8 lg:p-12"
+        style={{
+          backgroundImage:
+            'radial-gradient(rgba(148,163,184,0.14) 1px, transparent 1px), linear-gradient(145deg, #061224 0%, #0B1F3A 55%, #12315A 100%)',
+          backgroundSize: '24px 24px, 100% 100%',
+        }}
+      >
+        {/* Subtle bottom accent rule */}
+        <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-sky-400 via-emerald-400 to-navy-600 lg:hidden" />
 
-        <div className="relative z-10 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 lg:h-11 lg:w-11 shrink-0 items-center justify-center rounded-xl bg-white text-navy-900 shadow-lg">
-              <Factory className="h-5 w-5 lg:h-6 lg:w-6" />
+        {/* Top Official Division Tag (desktop) */}
+        <div className="hidden lg:flex items-center justify-between relative z-10">
+          <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-sky-300/90">
+            Lea Production Operations
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            Live System
+          </span>
+        </div>
+
+        {/* Center Hero Logo + Wordmark */}
+        <div className="relative z-10 flex flex-col items-center lg:items-start text-center lg:text-left lg:my-auto">
+          <div className="rounded-3xl p-2 bg-white/5 ring-1 ring-white/15 shadow-2xl">
+            <ProdTrackEmblem className="h-20 w-20 sm:h-24 sm:w-24 lg:h-28 lg:w-28 drop-shadow-xl" />
+          </div>
+
+          <h1 className="mt-4 lg:mt-6 text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-none">
+            PRODTRACK
+          </h1>
+          <p className="mt-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-[0.24em] text-sky-300">
+            Industrial Production Suite
+          </p>
+
+          <p className="hidden lg:block mt-6 text-sm xl:text-base text-slate-300 max-w-md leading-relaxed">
+            Official hourly manufacturing execution platform for zone-wise production totals,
+            automated target balancing, mandatory drop-reason auditing, and real-time multi-device monitoring.
+          </p>
+
+          {/* Compact Operational Pillars */}
+          <div className="mt-5 lg:mt-8 grid grid-cols-3 gap-2.5 sm:gap-3 w-full max-w-sm lg:max-w-md">
+            <div className="rounded-xl bg-white/[0.06] border border-white/10 px-3 py-2.5 lg:p-3.5 text-center lg:text-left backdrop-blur-sm">
+              <p className="text-lg sm:text-xl lg:text-2xl font-bold text-white tabular-nums leading-none">
+                {db.productionLines.length}
+              </p>
+              <p className="text-[10px] lg:text-xs text-slate-300 mt-1 font-medium uppercase tracking-wider">
+                Lines
+              </p>
             </div>
-            <div className="min-w-0">
-              <h1 className="text-lg lg:text-xl font-bold tracking-tight truncate">
-                ProdTrack Industrial
-              </h1>
-              <p className="text-[11px] lg:text-xs text-slate-300 truncate">
-                Hourly Production Management System
+            <div className="rounded-xl bg-white/[0.06] border border-white/10 px-3 py-2.5 lg:p-3.5 text-center lg:text-left backdrop-blur-sm">
+              <p className="text-lg sm:text-xl lg:text-2xl font-bold text-white tabular-nums leading-none">
+                {db.zones.length}
+              </p>
+              <p className="text-[10px] lg:text-xs text-slate-300 mt-1 font-medium uppercase tracking-wider">
+                Zones
+              </p>
+            </div>
+            <div className="rounded-xl bg-white/[0.06] border border-white/10 px-3 py-2.5 lg:p-3.5 text-center lg:text-left backdrop-blur-sm">
+              <p className="text-lg sm:text-xl lg:text-2xl font-bold text-white tabular-nums leading-none">
+                {activeUsers.length}
+              </p>
+              <p className="text-[10px] lg:text-xs text-slate-300 mt-1 font-medium uppercase tracking-wider">
+                Logins
               </p>
             </div>
           </div>
-
-          <div className="flex lg:hidden items-center gap-1.5 shrink-0 text-[10px] font-bold">
-            <span className="rounded-lg bg-white/10 px-2 py-1 tabular-nums">
-              {db.productionLines.length}L
-            </span>
-            <span className="rounded-lg bg-white/10 px-2 py-1 tabular-nums">
-              {db.zones.length}Z
-            </span>
-          </div>
         </div>
 
-        {/* Rich Marketing Panel: Desktop only so mobile users immediately see Sign-In + All Logins */}
-        <div className="hidden lg:block relative z-10 my-0">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-slate-100">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            Firebase Cloud Firestore Connected • lea-production
+        {/* Bottom Official Compliance Footer (desktop) */}
+        <div className="hidden lg:flex items-center justify-between pt-6 border-t border-white/10 relative z-10 text-[11px] text-slate-400">
+          <span className="flex items-center gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5 text-sky-400" />
+            Role-Based Access Control • Audit Logged
           </span>
-          <h2 className="mt-5 text-4xl font-extrabold leading-tight tracking-tight">
-            Real-Time Floor Visibility.
-            <br />
-            <span className="text-sky-300">Zero Unexplained Shortages.</span>
-          </h2>
-          <p className="mt-4 text-base text-slate-300 max-w-md leading-relaxed">
-            Manage multi-line hourly targets, enforce mandatory drop reporting, route drops
-            through Zone In-charge approval queues, and export boardroom-ready Excel &amp; PDF reports.
-          </p>
-
-          <div className="mt-8 grid grid-cols-3 gap-4 max-w-md">
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3.5">
-              <p className="text-2xl font-bold tabular-nums">{db.productionLines.length}</p>
-              <p className="text-xs text-slate-300 mt-0.5">Active Lines</p>
-            </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3.5">
-              <p className="text-2xl font-bold tabular-nums">{db.zones.length}</p>
-              <p className="text-xs text-slate-300 mt-0.5">Prod Zones</p>
-            </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3.5">
-              <p className="text-2xl font-bold tabular-nums">{activeUsers.length}</p>
-              <p className="text-xs text-slate-300 mt-0.5">User Logins</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="hidden lg:block relative z-10 text-xs text-slate-400">
-          Powered by live Firebase Cloud Firestore (lea-production) with real-time dashboard sync.
+          <span className="font-mono text-slate-500">v2.0 • lea-production</span>
         </div>
       </div>
 
-      {/* Sign-In Card + Complete Scrollable Login Directory */}
-      <div className="flex-1 bg-navy-50 flex items-start lg:items-center justify-center p-4 sm:p-6 lg:p-10 pb-8">
-        <div className="w-full max-w-lg">
-          <div className="card p-5 sm:p-7 shadow-elevated">
-            <div className="flex items-center gap-2 text-navy-900 mb-1">
-              <Lock className="h-4 w-4 text-navy-700" />
-              <span className="text-xs font-bold uppercase tracking-wider text-navy-700">
-                Secure Role Sign-In
+      {/* ================================================================
+          OFFICIAL SIGN-IN PORTAL + ALL LOGIN IDS
+         ================================================================ */}
+      <div className="flex-1 flex flex-col justify-center items-center px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
+        <div className="w-full max-w-xl space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_12px_36px_-12px_rgba(11,31,58,0.14)] overflow-hidden">
+            {/* Official Form Header Bar */}
+            <div className="px-6 py-5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-navy-700">
+                  <Lock className="h-3.5 w-3.5" />
+                  Authorized Portal Access
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold text-navy-900 mt-0.5 tracking-tight">
+                  Sign in to ProdTrack
+                </h2>
+              </div>
+              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Secure
               </span>
             </div>
-            <h3 className="text-xl sm:text-2xl font-bold text-navy-900">Sign in to your account</h3>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Enter your User ID or tap any account below to sign in instantly.
-            </p>
 
-            <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
-              {error && (
-                <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <span>{error}</span>
+            <div className="p-6">
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {error && (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs font-semibold text-rose-700">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="label-text" htmlFor="login-id">
+                      User ID or Email
+                    </label>
+                    <div className="relative">
+                      <UserIcon className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="login-id"
+                        type="text"
+                        required
+                        autoComplete="username"
+                        value={identifier}
+                        onChange={(e) => setIdentifier(e.target.value)}
+                        className="input-field pl-9 min-h-[44px] font-medium"
+                        placeholder="e.g. ADM-001"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="label-text" htmlFor="login-password">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="login-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="input-field pl-9 pr-10 min-h-[44px] font-medium"
+                        placeholder="Enter password"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-navy-900"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn-primary w-full min-h-[46px] text-sm font-semibold tracking-wide rounded-xl shadow-sm"
+                >
+                  Sign In to Dashboard
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </form>
+            </div>
+
+            {/* Official Quick Login Directory (All 20 IDs, Collapsible & Filterable) */}
+            <div className="border-t border-slate-200 bg-slate-50/70">
+              <button
+                type="button"
+                onClick={() => setDirectoryOpen((v) => !v)}
+                className="w-full px-6 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-slate-100/70 transition-colors"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-bold uppercase tracking-wider text-navy-900">
+                    Authorized Account Directory
+                  </span>
+                  <span className="rounded-full bg-navy-900 px-2 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                    {activeUsers.length}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="hidden sm:inline font-mono text-[10px] font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded text-slate-600">
+                    Password@123
+                  </span>
+                  {directoryOpen ? (
+                    <ChevronUp className="h-4 w-4 text-slate-500" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-slate-500" />
+                  )}
+                </div>
+              </button>
+
+              {directoryOpen && (
+                <div className="px-4 sm:px-6 pb-5 space-y-3">
+                  {/* Role Filter Pills */}
+                  <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+                    {(
+                      [
+                        { id: 'ALL', label: `All (${counts.ALL})` },
+                        { id: 'ADMIN', label: `Admin (${counts.ADMIN})` },
+                        { id: 'INCHARGE', label: `Zones (${counts.INCHARGE})` },
+                        { id: 'SUPERIOR', label: `Lines (${counts.SUPERIOR})` },
+                      ] as Array<{ id: FilterTab; label: string }>
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setFilterTab(tab.id)}
+                        className={cn(
+                          'shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors',
+                          filterTab === tab.id
+                            ? 'bg-navy-900 text-white shadow-sm'
+                            : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300',
+                        )}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Mobile-Friendly Scrollable Grid of Every Login ID */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[340px] overflow-y-auto pr-0.5">
+                    {filteredUsers.map((user) => {
+                      const style = getRoleStyle(user);
+                      const Icon = style.icon;
+                      return (
+                        <button
+                          key={user.id}
+                          type="button"
+                          onClick={() => quickLogin(user)}
+                          className={cn(
+                            'w-full text-left rounded-xl border p-2.5 transition-all flex items-center justify-between gap-2 active:scale-[0.99] shadow-sm',
+                            style.tone,
+                          )}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-50 border border-slate-200 text-navy-900">
+                              <Icon className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-mono text-xs font-extrabold text-navy-900">
+                                  {user.userCode}
+                                </span>
+                                <span
+                                  className={cn(
+                                    'rounded px-1.5 py-0 text-[9px] font-bold uppercase tracking-wide',
+                                    style.badge,
+                                  )}
+                                >
+                                  {style.label}
+                                </span>
+                              </div>
+                              <p className="text-[11px] font-semibold text-slate-800 truncate mt-0.5">
+                                {user.fullName}
+                              </p>
+                              <p className="text-[10px] text-slate-500 truncate">
+                                {getUserScopeLabel(user, zoneMap, lineMap)}
+                              </p>
+                            </div>
+                          </div>
+                          <ArrowRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="label-text" htmlFor="login-id">
-                    User ID or Email
-                  </label>
-                  <input
-                    id="login-id"
-                    type="text"
-                    required
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    className="input-field min-h-[42px]"
-                    placeholder="e.g. ADM-001"
-                  />
-                </div>
-
-                <div>
-                  <label className="label-text" htmlFor="login-password">
-                    Password
-                  </label>
-                  <input
-                    id="login-password"
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="input-field min-h-[42px]"
-                    placeholder="Enter password"
-                  />
-                </div>
-              </div>
-
-              <button type="submit" className="btn-primary w-full min-h-[44px] py-2.5">
-                Sign In
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </form>
-
-            {/* ALL Active Login IDs with Mobile-Friendly Role Filter Tabs */}
-            <div className="mt-6 pt-5 border-t border-slate-200">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                  All Login IDs ({filteredUsers.length})
-                </p>
-                <span className="text-[11px] font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-700">
-                  Default: Password@123
-                </span>
-              </div>
-
-              {/* Filter Chips */}
-              <div className="flex gap-1.5 overflow-x-auto pb-2 mb-2 -mx-1 px-1">
-                {(
-                  [
-                    { id: 'ALL', label: `All (${counts.ALL})` },
-                    { id: 'ADMIN', label: `Admin (${counts.ADMIN})` },
-                    { id: 'INCHARGE', label: `Zones (${counts.INCHARGE})` },
-                    { id: 'SUPERIOR', label: `Lines (${counts.SUPERIOR})` },
-                  ] as Array<{ id: FilterTab; label: string }>
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setFilterTab(tab.id)}
-                    className={cn(
-                      'shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors',
-                      filterTab === tab.id
-                        ? 'bg-navy-900 text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* All Accounts List — fully scrollable on both mobile & desktop */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[380px] sm:max-h-[320px] overflow-y-auto pr-0.5">
-                {filteredUsers.map((user) => {
-                  const style = getRoleStyle(user);
-                  const Icon = style.icon;
-                  return (
-                    <button
-                      key={user.id}
-                      type="button"
-                      onClick={() => quickLogin(user)}
-                      className={cn(
-                        'w-full text-left rounded-xl border p-2.5 transition-all flex items-center justify-between gap-2 active:scale-[0.99]',
-                        style.tone,
-                      )}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200 text-navy-900">
-                          <Icon className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-navy-900 leading-tight break-words">
-                            <span className="font-mono text-navy-800">{user.userCode}</span>{' '}
-                            <span className="font-medium text-slate-600">• {style.label}</span>
-                          </p>
-                          <p className="text-[11px] font-medium text-slate-800 truncate">
-                            {user.fullName}
-                          </p>
-                          <p className="text-[10px] text-slate-500 truncate">
-                            {getUserScopeLabel(user, zoneMap, lineMap)}
-                          </p>
-                        </div>
-                      </div>
-                      <ArrowRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                    </button>
-                  );
-                })}
-              </div>
             </div>
           </div>
+
+          <p className="text-center text-[11px] text-slate-500">
+            © {new Date().getFullYear()} Lea Production • ProdTrack Industrial Operations System
+          </p>
         </div>
       </div>
     </div>
