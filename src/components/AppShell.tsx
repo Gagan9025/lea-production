@@ -108,26 +108,27 @@ export const AppShell: React.FC<{
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-navy-900 text-white">
-      {/* Brand header */}
-      <div className="flex items-center justify-between px-5 py-5 border-b border-white/10">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-navy-900 shadow-sm">
-            <Factory className="h-5 w-5" />
+      {/* Official Brand Header */}
+      <div className="px-4 py-4 border-b border-white/10">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex-1 rounded-xl bg-white px-3 py-2.5 shadow-md ring-1 ring-white/25 flex items-center justify-center">
+            <img
+              src="/logo.png"
+              alt="Aditya Birla Lifestyle Brands"
+              className="h-12 w-auto max-w-full object-contain"
+            />
           </div>
-          <div>
-            <p className="text-sm font-bold tracking-tight leading-none">ProdTrack</p>
-            <p className="text-[11px] font-medium text-slate-300 mt-1 leading-none">
-              Industrial Monitor
-            </p>
-          </div>
+          <button
+            type="button"
+            className="lg:hidden rounded-lg p-1 text-slate-300 hover:text-white shrink-0"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
-        <button
-          type="button"
-          className="lg:hidden rounded-lg p-1 text-slate-300 hover:text-white"
-          onClick={() => setMobileMenuOpen(false)}
-        >
-          <X className="h-5 w-5" />
-        </button>
+        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-300/90 text-center mt-2">
+          Hourly Production Monitor
+        </p>
       </div>
 
       {/* Role indicator pill */}

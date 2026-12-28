@@ -18,51 +18,29 @@ import { cn } from '@/lib/utils';
 
 type FilterTab = 'ALL' | 'ADMIN' | 'INCHARGE' | 'SUPERIOR';
 
-/** Official bespoke geometric industrial emblem for ProdTrack Industrial */
-const ProdTrackEmblem: React.FC<{ className?: string }> = ({ className }) => (
-  <svg
-    viewBox="0 0 96 96"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={className}
-    aria-label="ProdTrack Industrial Logo"
-  >
-    {/* Outer precision shield/hexagon */}
-    <path
-      d="M48 6L84 26.5V69.5L48 90L12 69.5V26.5L48 6Z"
-      fill="url(#pt-grad-bg)"
-      stroke="rgba(255,255,255,0.28)"
-      strokeWidth="2.5"
-    />
-    {/* Inner crisp frame */}
-    <path
-      d="M48 16L75 31.5V64.5L48 80L21 64.5V31.5L48 16Z"
-      fill="#0B1F3A"
-      stroke="#38BDF8"
-      strokeOpacity="0.45"
-      strokeWidth="1.5"
-    />
-    {/* Ascending industrial output bars */}
-    <rect x="30" y="50" width="9" height="17" rx="2" fill="#93C5FD" />
-    <rect x="43.5" y="40" width="9" height="27" rx="2" fill="#FFFFFF" />
-    <rect x="57" y="29" width="9" height="38" rx="2" fill="#38BDF8" />
-    {/* Live trend chevron line */}
-    <path
-      d="M28 45L44 33L52 38L68 23"
-      stroke="#34D399"
-      strokeWidth="3.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <circle cx="68" cy="23" r="3.5" fill="#34D399" />
-    <defs>
-      <linearGradient id="pt-grad-bg" x1="12" y1="6" x2="84" y2="90" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#1E3A5F" />
-        <stop offset="1" stopColor="#061224" />
-      </linearGradient>
-    </defs>
-  </svg>
-);
+/** Official Aditya Birla Lifestyle Brands Logo Badge */
+const OfficialBrandLogo: React.FC<{ variant?: 'hero' | 'sidebar' }> = ({ variant = 'hero' }) => {
+  if (variant === 'sidebar') {
+    return (
+      <div className="w-full rounded-xl bg-white px-3 py-2 shadow-sm ring-1 ring-white/20 flex items-center justify-center">
+        <img
+          src="/logo.png"
+          alt="Aditya Birla Lifestyle Brands"
+          className="h-11 w-auto max-w-full object-contain"
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-2xl bg-white px-5 py-4 sm:px-6 sm:py-5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] ring-1 ring-white/40 inline-flex items-center justify-center">
+      <img
+        src="/logo.png"
+        alt="Aditya Birla Lifestyle Brands"
+        className="h-24 sm:h-28 lg:h-36 w-auto max-w-full object-contain select-none"
+      />
+    </div>
+  );
+};
 
 function getUserScopeLabel(
   user: User,
@@ -203,13 +181,13 @@ export const LoginPage: React.FC = () => {
           backgroundSize: '24px 24px, 100% 100%',
         }}
       >
-        {/* Subtle bottom accent rule */}
-        <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-sky-400 via-emerald-400 to-navy-600 lg:hidden" />
+        {/* Subtle corporate crimson/amber accent rule */}
+        <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-[#8B0000] via-[#F59E0B] to-[#C8102E] lg:hidden" />
 
         {/* Top Official Division Tag (desktop) */}
         <div className="hidden lg:flex items-center justify-between relative z-10">
-          <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-sky-300/90">
-            Lea Production Operations
+          <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300/95">
+            Aditya Birla Lifestyle Brands
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -217,17 +195,15 @@ export const LoginPage: React.FC = () => {
           </span>
         </div>
 
-        {/* Center Hero Logo + Wordmark */}
+        {/* Center Hero Official Logo + Wordmark */}
         <div className="relative z-10 flex flex-col items-center lg:items-start text-center lg:text-left lg:my-auto">
-          <div className="rounded-3xl p-2 bg-white/5 ring-1 ring-white/15 shadow-2xl">
-            <ProdTrackEmblem className="h-20 w-20 sm:h-24 sm:w-24 lg:h-28 lg:w-28 drop-shadow-xl" />
-          </div>
+          <OfficialBrandLogo variant="hero" />
 
-          <h1 className="mt-4 lg:mt-6 text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-none">
-            PRODTRACK
+          <h1 className="mt-4 lg:mt-6 text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-white leading-tight">
+            Hourly Production Management
           </h1>
-          <p className="mt-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-[0.24em] text-sky-300">
-            Industrial Production Suite
+          <p className="mt-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] text-amber-300">
+            Industrial Operations Portal
           </p>
 
           <p className="hidden lg:block mt-6 text-sm xl:text-base text-slate-300 max-w-md leading-relaxed">
@@ -288,7 +264,7 @@ export const LoginPage: React.FC = () => {
                   Authorized Portal Access
                 </div>
                 <h2 className="text-xl sm:text-2xl font-bold text-navy-900 mt-0.5 tracking-tight">
-                  Sign in to ProdTrack
+                  Sign in to continue
                 </h2>
               </div>
               <span
@@ -494,7 +470,7 @@ export const LoginPage: React.FC = () => {
           </div>
 
           <p className="text-center text-[11px] text-slate-500">
-            © {new Date().getFullYear()} Lea Production • ProdTrack Industrial Operations System
+            © {new Date().getFullYear()} Aditya Birla Lifestyle Brands • Hourly Production Management System
           </p>
         </div>
       </div>

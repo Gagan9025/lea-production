@@ -57,8 +57,8 @@ export function exportToPDF(payload: ExportPayload): void {
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.text('PRODTRACK INDUSTRIAL', 32, 29);
+  doc.setFontSize(14);
+  doc.text('ADITYA BIRLA LIFESTYLE BRANDS', 32, 29);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(11);
@@ -122,7 +122,7 @@ export function exportToPDF(payload: ExportPayload): void {
       doc.setFontSize(8);
       doc.setTextColor(148, 163, 184);
       doc.text(
-        `ProdTrack Industrial Hourly Production Management System  •  Page ${data.pageNumber} of ${pageCount}`,
+        `Aditya Birla Lifestyle Brands  •  Hourly Production Management System  •  Page ${data.pageNumber} of ${pageCount}`,
         pageWidth / 2,
         doc.internal.pageSize.getHeight() - 16,
         { align: 'center' },
