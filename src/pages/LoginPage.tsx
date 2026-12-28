@@ -82,7 +82,7 @@ function getUserScopeLabel(
 }
 
 export const LoginPage: React.FC = () => {
-  const { db, login, pushToast } = useApp();
+  const { db, login, pushToast, syncState } = useApp();
   const [identifier, setIdentifier] = useState('ADM-001');
   const [password, setPassword] = useState('Password@123');
   const [showPassword, setShowPassword] = useState(false);
@@ -291,9 +291,32 @@ export const LoginPage: React.FC = () => {
                   Sign in to ProdTrack
                 </h2>
               </div>
-              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Secure
+              <span
+                title={syncState.errorMessage || `Project: ${syncState.projectId}`}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] sm:text-[11px] font-semibold shrink-0',
+                  syncState.status === 'live'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    : syncState.status === 'error'
+                      ? 'bg-amber-50 border-amber-300 text-amber-800'
+                      : 'bg-slate-100 border-slate-200 text-slate-600',
+                )}
+              >
+                <span
+                  className={cn(
+                    'h-1.5 w-1.5 rounded-full',
+                    syncState.status === 'live'
+                      ? 'bg-emerald-500 animate-pulse'
+                      : syncState.status === 'error'
+                        ? 'bg-amber-500'
+                        : 'bg-slate-400 animate-pulse',
+                  )}
+                />
+                {syncState.status === 'live'
+                  ? 'DB Live'
+                  : syncState.status === 'error'
+                    ? 'Local Cache'
+                    : 'Connecting…'}
               </span>
             </div>
 

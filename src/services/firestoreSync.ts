@@ -1,10 +1,9 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
-  limit,
   onSnapshot,
-  query,
   setDoc,
   writeBatch,
   type Unsubscribe,
@@ -63,7 +62,12 @@ let syncState: FirestoreSyncState = {
 
 let activeUnsubs: Unsubscribe[] = [];
 let started = false;
+let firestoreReady = false;
 const statusListeners = new Set<(state: FirestoreSyncState) => void>();
+
+export function isFirestoreReady(): boolean {
+  return firestoreReady;
+}
 
 function emitStatus(patch: Partial<FirestoreSyncState>) {
   syncState = { ...syncState, ...patch };
@@ -83,8 +87,9 @@ export function subscribeSyncStatus(fn: (state: FirestoreSyncState) => void): ()
 }
 
 /** Commit an array of upserts to Firestore in safe <=400-write batches */
-export async function commitBatchOps(ops: BatchWriteOp[]): Promise<void> {
+export async function commitBatchOps(ops: BatchWriteOp[], force = false): Promise<void> {
   if (!firebaseEnabled || ops.length === 0) return;
+  if (!firestoreReady && !force) return; // Prevent partial writes before initial seed completes
   const fdb = getFirestoreDb();
 
   for (let i = 0; i < ops.length; i += MAX_BATCH_OPS) {
@@ -132,7 +137,8 @@ export async function seedDatabaseToFirestore(state: DatabaseState): Promise<voi
     },
   });
 
-  await commitBatchOps(ops);
+  await commitBatchOps(ops, true);
+  firestoreReady = true;
 }
 
 export async function clearAndSeedFirestore(state: DatabaseState): Promise<void> {
@@ -191,10 +197,12 @@ export async function startFirestoreSync(options: {
 
   try {
     const fdb = getFirestoreDb();
-    // Probe whether Firestore already has at least one user account initialized
-    const probeSnap = await getDocs(query(collection(fdb, 'users'), limit(1)));
-    if (probeSnap.empty) {
+    // Probe meta/config — guarantees Firestore was completely seeded (not just 1 stray user doc)
+    const metaSnap = await getDoc(doc(fdb, 'meta', 'config'));
+    if (!metaSnap.exists()) {
       await seedDatabaseToFirestore(options.getInitialSeed());
+    } else {
+      firestoreReady = true;
     }
 
     // Attach real-time listeners for all collections
@@ -268,6 +276,7 @@ export async function startFirestoreSync(options: {
     activeUnsubs.push(metaUnsub);
   } catch (err: any) {
     started = false;
+    firestoreReady = false;
     const code = err?.code ? `[${err.code}] ` : '';
     emitStatus({
       status: 'error',
@@ -280,4 +289,5 @@ export function stopFirestoreSync(): void {
   activeUnsubs.forEach((u) => u());
   activeUnsubs = [];
   started = false;
+  firestoreReady = false;
 }

@@ -477,6 +477,17 @@ export const AppShell: React.FC<{
                 </>
               )}
             </div>
+            {/* 1-Tap Switch Account / Sign Out Button (always visible on mobile & desktop) */}
+            <button
+              type="button"
+              onClick={logout}
+              title={`Switch account / Sign out (${currentUser.userCode})`}
+              aria-label="Switch account or sign out"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 transition-colors shrink-0"
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="hidden sm:inline">Switch ID</span>
+            </button>
           </div>
         </header>
 

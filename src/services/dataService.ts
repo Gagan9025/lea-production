@@ -27,6 +27,7 @@ import { firebaseEnabled } from '@/lib/firebase';
 import {
   clearAndSeedFirestore,
   commitBatchOps,
+  isFirestoreReady,
   startFirestoreSync,
   type BatchWriteOp,
 } from './firestoreSync';
@@ -95,7 +96,7 @@ function loadState(): DatabaseState {
     // Fallback to seed on malformed storage
   }
   const seeded = buildSeedDatabase();
-  saveState(seeded, { type: 'db.seeded' });
+  saveState(seeded, { type: 'db.seeded' }, { skipRemoteSync: true });
   return seeded;
 }
 
@@ -140,8 +141,8 @@ function saveState(
   listeners.forEach((fn) => fn(event));
   broadcastChannel?.postMessage(event);
 
-  // Persist diff atomically to live Cloud Firestore (project: lea-production)
-  if (firebaseEnabled && !options?.skipRemoteSync) {
+  // Persist diff atomically to live Cloud Firestore ONLY after initial probe/seed completes
+  if (firebaseEnabled && !options?.skipRemoteSync && isFirestoreReady()) {
     const ops = computeFirestoreDiffOps(prev, next);
     if (ops.length > 0) {
       void commitBatchOps(ops).catch((err) => {
@@ -325,9 +326,18 @@ export function loadDemoDatabase(): void {
 // AUTHENTICATION
 // =========================================================================
 
+// Use sessionStorage so opening the app fresh / a second time on mobile always
+// shows the Login Page with ALL IDs visible, while keeping refresh logged in.
+function getSessionStorage(): Storage | null {
+  if (typeof window !== 'undefined' && window.sessionStorage) return window.sessionStorage;
+  if (typeof localStorage !== 'undefined') return localStorage;
+  return null;
+}
+
 export function getCurrentSessionUser(): User | null {
   try {
-    const userId = localStorage.getItem(SESSION_KEY);
+    const ss = getSessionStorage();
+    const userId = ss?.getItem(SESSION_KEY);
     if (!userId) return null;
     const user = loadState().users.find((u) => u.id === userId && u.isActive);
     return user ? { ...user } : null;
@@ -360,7 +370,7 @@ export function signIn(identifier: string, password: string): User {
   }
 
   user.lastLoginAt = new Date().toISOString();
-  localStorage.setItem(SESSION_KEY, user.id);
+  getSessionStorage()?.setItem(SESSION_KEY, user.id);
   appendAudit(db, user, 'LOGIN_SUCCESS', 'AUTH', user.userCode, null, `Signed in as ${user.roleCode}.`);
   saveState(db, { type: 'auth.signedIn', payload: { userId: user.id } });
   return { ...user };
@@ -373,7 +383,12 @@ export function signOut(actorId?: string): void {
     appendAudit(db, actor, 'LOGOUT', 'AUTH', actor.userCode, null, 'User signed out.');
     saveState(db, { type: 'auth.signedOut' });
   }
-  localStorage.removeItem(SESSION_KEY);
+  getSessionStorage()?.removeItem(SESSION_KEY);
+  try {
+    localStorage.removeItem(SESSION_KEY); // Also clean up any older persisted session
+  } catch {
+    // ignore
+  }
 }
 
 export function changePassword(actorId: string, currentPassword: string, newPassword: string): User {
