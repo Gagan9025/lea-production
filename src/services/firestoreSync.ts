@@ -240,6 +240,12 @@ export async function startFirestoreSync(options: {
             ? snapshot.docChanges().filter((c) => c.type === 'added' || c.type === 'modified')
             : [];
 
+          // Safety guard: never replace users with a partial snapshot missing all ADMIN accounts
+          if (colName === 'users') {
+            const hasAdmin = items.some((u: any) => u?.roleCode === 'ADMIN' && u?.isActive !== false);
+            if (!hasAdmin) return;
+          }
+
           // Allow operational collections to sync empty arrays cleanly; protect master tables
           if (items.length > 0 || !masterCollections.has(colName)) {
             options.onCollectionUpdate(stateKey, items as any, {

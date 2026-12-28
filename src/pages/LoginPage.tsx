@@ -196,7 +196,7 @@ export const LoginPage: React.FC = () => {
           OFFICIAL CORPORATE BRAND PANEL (Large Centered Logo)
          ================================================================ */}
       <div
-        className="lg:w-[44%] xl:w-[45%] bg-[#08172E] text-white relative overflow-hidden shrink-0 flex flex-col justify-between px-6 py-7 sm:px-8 sm:py-8 lg:p-12"
+        className="lg:w-[44%] xl:w-[45%] bg-[#08172E] text-white relative overflow-hidden shrink-0 flex flex-col justify-between px-6 pb-6 pt-[max(1.75rem,env(safe-area-inset-top))] sm:px-8 sm:py-8 lg:p-12"
         style={{
           backgroundImage:
             'radial-gradient(rgba(148,163,184,0.14) 1px, transparent 1px), linear-gradient(145deg, #061224 0%, #0B1F3A 55%, #12315A 100%)',
