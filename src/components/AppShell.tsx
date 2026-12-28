@@ -69,7 +69,16 @@ export const AppShell: React.FC<{
     unreadNotificationCount,
     syncState,
     retrySync,
+    triggerLoader,
   } = useApp();
+
+  const handleTabSelect = (tabId: string) => {
+    if (tabId !== activeTab) {
+      const target = navItems.find((n) => n.id === tabId);
+      triggerLoader('page', target ? `OPENING ${target.label}` : 'LOADING VIEW', 380);
+      onTabChange(tabId);
+    }
+  };
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -157,7 +166,7 @@ export const AppShell: React.FC<{
               key={item.id}
               type="button"
               onClick={() => {
-                onTabChange(item.id);
+                handleTabSelect(item.id);
                 setMobileMenuOpen(false);
               }}
               className={cn(
@@ -194,6 +203,7 @@ export const AppShell: React.FC<{
           <button
             type="button"
             onClick={() => {
+              triggerLoader('sync', 'LOADING DEMO ZONES, LINES & ACCOUNTS', 900);
               loadDemoDatabase();
               refresh();
               setMobileMenuOpen(false);
@@ -555,7 +565,7 @@ export const AppShell: React.FC<{
               <button
                 key={item.id}
                 type="button"
-                onClick={() => onTabChange(item.id)}
+                onClick={() => handleTabSelect(item.id)}
                 className={cn(
                   'relative flex flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 min-w-[64px] min-h-[46px] transition-colors',
                   active ? 'text-navy-900 bg-navy-100/80' : 'text-slate-500 active:bg-slate-100',

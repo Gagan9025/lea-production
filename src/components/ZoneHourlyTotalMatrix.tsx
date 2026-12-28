@@ -44,7 +44,32 @@ export const ZoneHourlyTotalMatrix: React.FC<{
     [currentUser, db],
   );
   const shift = db.shifts.find((s) => s.id === selectedShiftId) || db.shifts[0];
-  const hourSlots = shift?.hourSlots || [];
+  const baseHourSlots = shift?.hourSlots || [];
+
+  // Dynamically include any Overtime (OT1, OT2, ...) columns scheduled on visible lines for this date
+  const hourSlots = useMemo(() => {
+    const slotMap = new Map<number, { hourNo: number; label: string; startTime: string; endTime: string }>();
+    for (const s of baseHourSlots) {
+      slotMap.set(s.hourNo, s);
+    }
+    const lineIdSet = new Set(accessibleLines.map((l) => l.id));
+    for (const ht of db.hourlyTargets) {
+      if (
+        ht.productionDate === selectedDate &&
+        ht.shiftId === selectedShiftId &&
+        lineIdSet.has(ht.lineId) &&
+        !slotMap.has(ht.hourNo)
+      ) {
+        slotMap.set(ht.hourNo, {
+          hourNo: ht.hourNo,
+          label: ht.hourLabel,
+          startTime: ht.startTime,
+          endTime: ht.endTime,
+        });
+      }
+    }
+    return Array.from(slotMap.values()).sort((a, b) => a.hourNo - b.hourNo);
+  }, [baseHourSlots, db.hourlyTargets, selectedDate, selectedShiftId, accessibleLines]);
 
   const visibleZones = useMemo(() => {
     const activeZoneIds = new Set(accessibleLines.map((l) => l.zoneId).filter(Boolean));
@@ -391,14 +416,23 @@ export const ZoneHourlyTotalMatrix: React.FC<{
                 <thead>
                   <tr>
                     <th className="table-th sticky left-0 z-10 bg-slate-50">Production Line</th>
-                    {hourSlots.map((slot) => (
-                      <th key={slot.hourNo} className="table-th text-center px-2.5">
-                        <div>{slot.label}</div>
-                        <div className="text-[10px] font-normal text-slate-400">
-                          {slot.startTime}
-                        </div>
-                      </th>
-                    ))}
+                    {hourSlots.map((slot) => {
+                      const isOt = slot.label.startsWith('OT');
+                      return (
+                        <th
+                          key={slot.hourNo}
+                          className={cn(
+                            'table-th text-center px-2.5',
+                            isOt && 'bg-amber-50 text-amber-800',
+                          )}
+                        >
+                          <div>{slot.label}</div>
+                          <div className={cn('text-[10px] font-normal', isOt ? 'text-amber-600' : 'text-slate-400')}>
+                            {slot.startTime}
+                          </div>
+                        </th>
+                      );
+                    })}
                     <th className="table-th text-right">Target</th>
                     <th className="table-th text-right">Actual</th>
                     <th className="table-th text-right">Var</th>

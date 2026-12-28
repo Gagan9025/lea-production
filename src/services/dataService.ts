@@ -16,6 +16,7 @@ import type {
 } from '@/types/domain';
 import { buildEmptyDatabase, buildSeedDatabase } from './seedData';
 import {
+  buildOvertimeSlots,
   calculateHourlyTargets,
   calculateProductionMetrics,
   formatSubmissionId,
@@ -509,10 +510,9 @@ export function createUser(actorId: string, input: CreateUserInput): { user: Use
     'USER',
     user.userCode,
     null,
-    `Created ${user.roleCode} account (${user.accessLevel}, approve=${user.canApprove}) assigned to ${
-      user.roleCode === 'INCHARGE' && resolvedZoneIds.length > 0
-        ? `${resolvedZoneIds.length} zone(s) / ${user.assignedLineIds.length} line(s)`
-        : `${user.assignedLineIds.length} line(s)`
+    `Created ${user.roleCode} account (${user.accessLevel}, approve=${user.canApprove}) assigned to ${user.roleCode === 'INCHARGE' && resolvedZoneIds.length > 0
+      ? `${resolvedZoneIds.length} zone(s) / ${user.assignedLineIds.length} line(s)`
+      : `${user.assignedLineIds.length} line(s)`
     }.`,
   );
   saveState(db, { type: 'users.updated' });
@@ -820,6 +820,8 @@ export function upsertDailyTarget(
     shiftId: string;
     dailyTarget: number;
     allocationMode: AllocationMode;
+    otHours?: number;
+    otTarget?: number;
     notes?: string;
   },
 ): void {
@@ -835,6 +837,9 @@ export function upsertDailyTarget(
     throw new Error('Daily target must be a valid non-negative number.');
   }
 
+  const otHoursVal = Math.max(0, Math.min(8, Math.floor(Number(input.otHours) || 0)));
+  const otTargetVal = otHoursVal > 0 ? Math.max(0, Number(input.otTarget) || 0) : 0;
+
   const now = new Date().toISOString();
   const existing = db.dailyTargets.find(
     (dt) =>
@@ -843,12 +848,33 @@ export function upsertDailyTarget(
       dt.shiftId === input.shiftId,
   );
 
-  const computed = calculateHourlyTargets(dailyTargetVal, shift.hourSlots, input.allocationMode);
+  const regularComputed = calculateHourlyTargets(
+    dailyTargetVal,
+    shift.hourSlots,
+    input.allocationMode,
+  );
+  const regularCumEnd =
+    regularComputed[regularComputed.length - 1]?.cumulativeTarget ?? 0;
+
+  const otSlots = buildOvertimeSlots(shift.endTime, shift.hourSlots.length, otHoursVal);
+  const otComputed =
+    otSlots.length > 0
+      ? calculateHourlyTargets(otTargetVal, otSlots, input.allocationMode).map((slot) => ({
+        ...slot,
+        cumulativeTarget: round3(regularCumEnd + slot.cumulativeTarget),
+        isOvertime: true,
+      }))
+      : [];
+
+  const computed = [...regularComputed, ...otComputed];
+  const totalHoursCombined = shift.hourSlots.length + otSlots.length;
 
   let dtId: string;
   if (existing) {
     existing.dailyTarget = dailyTargetVal;
-    existing.totalHours = shift.totalHours;
+    existing.totalHours = totalHoursCombined;
+    existing.otHours = otHoursVal;
+    existing.otTarget = otTargetVal;
     existing.allocationMode = input.allocationMode;
     existing.notes = input.notes ?? existing.notes;
     existing.updatedBy = actor.id;
@@ -862,7 +888,9 @@ export function upsertDailyTarget(
       lineId: input.lineId,
       shiftId: input.shiftId,
       dailyTarget: dailyTargetVal,
-      totalHours: shift.totalHours,
+      totalHours: totalHoursCombined,
+      otHours: otHoursVal,
+      otTarget: otTargetVal,
       allocationMode: input.allocationMode,
       notes: input.notes || '',
       createdBy: actor.id,
@@ -872,7 +900,7 @@ export function upsertDailyTarget(
     });
   }
 
-  // Update or insert hourly targets
+  // Update or insert hourly targets (Regular + OT)
   for (const ch of computed) {
     const existingHt = db.hourlyTargets.find(
       (ht) =>
@@ -887,6 +915,7 @@ export function upsertDailyTarget(
       existingHt.hourLabel = ch.label;
       existingHt.startTime = ch.startTime;
       existingHt.endTime = ch.endTime;
+      existingHt.isOvertime = Boolean(ch.isOvertime);
     } else {
       db.hourlyTargets.push({
         id: `ht-${input.productionDate}-${input.lineId}-${input.shiftId}-h${ch.hourNo}`,
@@ -900,19 +929,45 @@ export function upsertDailyTarget(
         endTime: ch.endTime,
         targetQty: ch.targetQty,
         cumulativeTarget: ch.cumulativeTarget,
+        isOvertime: Boolean(ch.isOvertime),
       });
     }
   }
+
+  // Remove unsubmitted OT target slots above the new totalHoursCombined (keep submitted history intact)
+  const submittedHours = new Set(
+    db.hourlyProduction
+      .filter(
+        (hp) =>
+          hp.productionDate === input.productionDate &&
+          hp.lineId === input.lineId &&
+          hp.shiftId === input.shiftId,
+      )
+      .map((hp) => hp.hourNo),
+  );
+  db.hourlyTargets = db.hourlyTargets.filter(
+    (ht) =>
+      !(
+        ht.productionDate === input.productionDate &&
+        ht.lineId === input.lineId &&
+        ht.shiftId === input.shiftId &&
+        ht.hourNo > totalHoursCombined &&
+        !submittedHours.has(ht.hourNo)
+      ),
+  );
 
   const assignedUsers = db.users
     .filter((u) => u.isActive && u.roleCode === 'SUPERIOR' && u.assignedLineIds.includes(line.id))
     .map((u) => u.id);
 
+  const otNote =
+    otHoursVal > 0 ? ` + ${otHoursVal} OT hr(s) (${otTargetVal} OT units)` : '';
+
   notifyUsers(
     db,
     assignedUsers,
     `Target Updated — ${line.name}`,
-    `${actor.fullName} set daily target for ${line.name} (${input.productionDate}) to ${dailyTargetVal} units (${input.allocationMode}).`,
+    `${actor.fullName} set target for ${line.name} (${input.productionDate}): ${dailyTargetVal} regular${otNote}.`,
     'TARGET',
     'DAILY_TARGET',
     dtId,
@@ -922,11 +977,11 @@ export function upsertDailyTarget(
   appendAudit(
     db,
     actor,
-    'TARGET_CONFIGURED',
+    otHoursVal > 0 ? 'TARGET_AND_OT_CONFIGURED' : 'TARGET_CONFIGURED',
     'DAILY_TARGET',
     dtId,
     line.id,
-    `${line.name} on ${input.productionDate}: daily=${dailyTargetVal}, mode=${input.allocationMode}, hours=${computed.map((c) => `${c.label}:${c.targetQty}`).join(', ')}.`,
+    `${line.name} on ${input.productionDate}: daily=${dailyTargetVal}${otNote}, mode=${input.allocationMode}.`,
   );
   saveState(db, { type: 'target.updated', payload: { lineId: line.id, date: input.productionDate } });
 }

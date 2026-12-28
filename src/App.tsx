@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React from 'react';
 import { AppProvider, useApp } from '@/context/AppContext';
 import { ToastContainer } from '@/components/ui';
 import { BrandSplashLoader } from '@/components/BrandSplashLoader';
@@ -8,12 +8,7 @@ import { InChargeDashboard } from '@/pages/InChargeDashboard';
 import { LineSuperiorDashboard } from '@/pages/LineSuperiorDashboard';
 
 const RoleRouter: React.FC = () => {
-  const { currentUser, toasts, dismissToast } = useApp();
-  const [showSplash, setShowSplash] = useState(true);
-
-  const handleSplashComplete = useCallback(() => {
-    setShowSplash(false);
-  }, []);
+  const { currentUser, toasts, dismissToast, loaderState, dismissLoader, retrySync } = useApp();
 
   return (
     <>
@@ -27,7 +22,17 @@ const RoleRouter: React.FC = () => {
         <LineSuperiorDashboard />
       )}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      {showSplash && <BrandSplashLoader onComplete={handleSplashComplete} />}
+      {loaderState.visible && (
+        <BrandSplashLoader
+          key={loaderState.nonce}
+          mode={loaderState.mode}
+          message={loaderState.message}
+          progressOverride={loaderState.progressOverride}
+          durationMs={loaderState.durationMs}
+          onComplete={dismissLoader}
+          onRetry={retrySync}
+        />
+      )}
     </>
   );
 };

@@ -11,6 +11,29 @@ export function round2(n: number): number {
 export interface ComputedHourTarget extends ShiftHourSlot {
   targetQty: number;
   cumulativeTarget: number;
+  isOvertime?: boolean;
+}
+
+/** Adds whole hours to an HH:mm 24-hour string (wraps at 24:00) */
+export function addHoursToTime(hhmm: string, addHrs: number): string {
+  const [hStr, mStr] = hhmm.split(':');
+  const h = (Number(hStr) + addHrs) % 24;
+  return `${String(h).padStart(2, '0')}:${mStr || '00'}`;
+}
+
+/** Builds sequential OT slots right after regular working hours (e.g. OT1: 17:00-18:00, OT2: 18:00-19:00) */
+export function buildOvertimeSlots(
+  regularEndTime: string,
+  baseHourCount: number,
+  otHours: number,
+): ShiftHourSlot[] {
+  const count = Math.max(0, Math.min(8, Math.floor(Number(otHours) || 0)));
+  return Array.from({ length: count }, (_, idx) => ({
+    hourNo: baseHourCount + idx + 1,
+    label: `OT${idx + 1}`,
+    startTime: addHoursToTime(regularEndTime, idx),
+    endTime: addHoursToTime(regularEndTime, idx + 1),
+  }));
 }
 
 /**

@@ -15,6 +15,16 @@ import {
   subscribeSyncStatus,
   type FirestoreSyncState,
 } from '@/services/firestoreSync';
+import type { LoaderMode } from '@/components/BrandSplashLoader';
+
+export interface GlobalLoaderState {
+  visible: boolean;
+  mode: LoaderMode;
+  message?: string;
+  progressOverride?: number | null;
+  durationMs?: number;
+  nonce: number;
+}
 
 interface AppContextValue {
   db: DatabaseState;
@@ -33,6 +43,10 @@ interface AppContextValue {
   pendingApprovalCount: number;
   syncState: FirestoreSyncState;
   retrySync: () => void;
+  loaderState: GlobalLoaderState;
+  triggerLoader: (mode: LoaderMode, message?: string, durationMs?: number) => void;
+  setUploadProgress: (progress: number | null, message?: string) => void;
+  dismissLoader: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -47,6 +61,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [syncState, setSyncState] = useState<FirestoreSyncState>(() => getSyncState());
+  const [loaderState, setLoaderState] = useState<GlobalLoaderState>({
+    visible: true,
+    mode: 'startup',
+    message: 'PREPARING YOUR PRODUCTION EXPERIENCE',
+    progressOverride: null,
+    nonce: 1,
+  });
+
+  const triggerLoader = useCallback(
+    (mode: LoaderMode, message?: string, durationMs?: number) => {
+      setLoaderState((prev) => ({
+        visible: true,
+        mode,
+        message,
+        progressOverride: null,
+        durationMs,
+        nonce: prev.nonce + 1,
+      }));
+    },
+    [],
+  );
+
+  const setUploadProgress = useCallback((progress: number | null, message?: string) => {
+    if (progress === null) {
+      setLoaderState((prev) => ({ ...prev, visible: false, progressOverride: null }));
+      return;
+    }
+    setLoaderState((prev) => ({
+      visible: true,
+      mode: 'upload',
+      message: message || 'UPLOADING & SYNCING MEDIA',
+      progressOverride: progress,
+      nonce: prev.nonce,
+    }));
+  }, []);
+
+  const dismissLoader = useCallback(() => {
+    setLoaderState((prev) =>
+      prev.mode === 'network' && typeof navigator !== 'undefined' && !navigator.onLine
+        ? prev
+        : { ...prev, visible: false, progressOverride: null },
+    );
+  }, []);
 
   const refresh = useCallback(() => {
     setDb(getDbSnapshot());
@@ -66,8 +123,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const retrySync = useCallback(() => {
+    triggerLoader('sync', 'RECONNECTING TO FIREBASE CLOUD DATABASE', 950);
     initRealtimeBackend(true);
-  }, []);
+  }, [triggerLoader]);
+
+  // Monitor browser network connectivity for automatic obsidian-gold offline loader
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOffline = () => {
+      triggerLoader('network', 'NETWORK CONNECTION LOST — RECONNECTING');
+    };
+    const handleOnline = () => {
+      triggerLoader('sync', 'CONNECTION RESTORED — SYNCING LIVE DATA', 800);
+      initRealtimeBackend(true);
+    };
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [triggerLoader]);
 
   useEffect(() => {
     initRealtimeBackend();
@@ -105,18 +181,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [refresh, pushToast]);
 
-  const login = useCallback((identifier: string, password: string) => {
-    const user = dsSignIn(identifier, password);
-    setCurrentUser(user);
-    setDb(getDbSnapshot());
-    return user;
-  }, []);
+  const login = useCallback(
+    (identifier: string, password: string) => {
+      const user = dsSignIn(identifier, password);
+      triggerLoader('login', `SIGNING IN AS ${user.userCode}`, 620);
+      setCurrentUser(user);
+      setDb(getDbSnapshot());
+      return user;
+    },
+    [triggerLoader],
+  );
 
   const logout = useCallback(() => {
+    triggerLoader('page', 'RETURNING TO PORTAL SIGN-IN', 400);
     dsSignOut(currentUser?.id);
     setCurrentUser(null);
     setDb(getDbSnapshot());
-  }, [currentUser?.id]);
+  }, [currentUser?.id, triggerLoader]);
 
   const unreadNotificationCount = useMemo(() => {
     if (!currentUser) return 0;
@@ -150,6 +231,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pendingApprovalCount,
       syncState,
       retrySync,
+      loaderState,
+      triggerLoader,
+      setUploadProgress,
+      dismissLoader,
     }),
     [
       db,
@@ -166,6 +251,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pendingApprovalCount,
       syncState,
       retrySync,
+      loaderState,
+      triggerLoader,
+      setUploadProgress,
+      dismissLoader,
     ],
   );
 

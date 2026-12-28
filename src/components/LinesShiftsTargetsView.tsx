@@ -10,7 +10,13 @@ import {
   upsertDailyTarget,
 } from '@/services/dataService';
 import type { AllocationMode, ProductionLine, Shift, ShiftHourSlot } from '@/types/domain';
-import { calculateHourlyTargets, formatNumber, formatTime12h } from '@/lib/calculations';
+import {
+  buildOvertimeSlots,
+  calculateHourlyTargets,
+  formatNumber,
+  formatTime12h,
+  round3,
+} from '@/lib/calculations';
 import { Modal, SectionHeader } from './ui';
 
 /* ========================================================================
@@ -673,6 +679,8 @@ export const TargetConfigView: React.FC = () => {
   const { db, currentUser, selectedDate, selectedShiftId, pushToast, refresh } = useApp();
   const [lineId, setLineId] = useState(db.productionLines[0]?.id || '');
   const [dailyTarget, setDailyTarget] = useState('705');
+  const [otHours, setOtHours] = useState('0');
+  const [otTarget, setOtTarget] = useState('0');
   const [mode, setMode] = useState<AllocationMode>('WHOLE_BALANCED');
   const [notes, setNotes] = useState('');
 
@@ -686,12 +694,26 @@ export const TargetConfigView: React.FC = () => {
     (dt) => dt.productionDate === selectedDate && dt.lineId === activeLineId && dt.shiftId === shift.id,
   );
 
-  const preview = useMemo(
+  const regularPreview = useMemo(
     () => calculateHourlyTargets(Number(dailyTarget) || 0, shift.hourSlots, mode),
     [dailyTarget, shift.hourSlots, mode],
   );
+  const otHoursNum = Math.max(0, Math.min(8, Math.floor(Number(otHours) || 0)));
+  const otTargetNum = otHoursNum > 0 ? Math.max(0, Number(otTarget) || 0) : 0;
+  const otPreview = useMemo(() => {
+    if (otHoursNum <= 0) return [];
+    const regularCumEnd = regularPreview[regularPreview.length - 1]?.cumulativeTarget ?? 0;
+    const slots = buildOvertimeSlots(shift.endTime, shift.hourSlots.length, otHoursNum);
+    return calculateHourlyTargets(otTargetNum, slots, mode).map((s) => ({
+      ...s,
+      cumulativeTarget: round3(regularCumEnd + s.cumulativeTarget),
+      isOvertime: true,
+    }));
+  }, [otHoursNum, otTargetNum, mode, shift.endTime, shift.hourSlots.length, regularPreview]);
+
+  const preview = useMemo(() => [...regularPreview, ...otPreview], [regularPreview, otPreview]);
   const rawRate = shift.hourSlots.length > 0 ? (Number(dailyTarget) || 0) / shift.hourSlots.length : 0;
-  const totalDistributed = preview.reduce((s, h) => s + h.targetQty, 0);
+  const totalDistributed = round3(preview.reduce((s, h) => s + h.targetQty, 0));
 
   if (db.productionLines.length === 0) {
     return (
@@ -719,12 +741,17 @@ export const TargetConfigView: React.FC = () => {
         shiftId: shift.id,
         dailyTarget: Number(dailyTarget),
         allocationMode: mode,
+        otHours: otHoursNum,
+        otTarget: otTargetNum,
         notes,
       });
       pushToast({
         type: 'success',
-        title: 'Daily & hourly targets saved',
-        description: `Distributed ${dailyTarget} units across ${shift.hourSlots.length} hours (${mode}).`,
+        title: otHoursNum > 0 ? 'Daily + Overtime (OT) targets saved' : 'Daily & hourly targets saved',
+        description:
+          otHoursNum > 0
+            ? `${dailyTarget} regular + ${otTargetNum} OT (${otHoursNum} OT hr${otHoursNum > 1 ? 's' : ''}) assigned to this line.`
+            : `Distributed ${dailyTarget} units across ${shift.hourSlots.length} hours (${mode}).`,
       });
       refresh();
     } catch (err: any) {
@@ -757,8 +784,13 @@ export const TargetConfigView: React.FC = () => {
                 );
                 if (dt) {
                   setDailyTarget(String(dt.dailyTarget));
+                  setOtHours(String(dt.otHours || 0));
+                  setOtTarget(String(dt.otTarget || 0));
                   setMode(dt.allocationMode);
                   setNotes(dt.notes);
+                } else {
+                  setOtHours('0');
+                  setOtTarget('0');
                 }
               }}
               className="input-field"
@@ -821,6 +853,67 @@ export const TargetConfigView: React.FC = () => {
             </div>
           </div>
 
+          {/* Line-wise Overtime (OT) Settings */}
+          <div
+            className={`rounded-xl border p-3.5 space-y-3 transition-colors ${
+              otHoursNum > 0
+                ? 'border-amber-300 bg-amber-50/70'
+                : 'border-slate-200 bg-slate-50/60'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-navy-900">
+                <Clock className="h-3.5 w-3.5 text-amber-600" />
+                Line-wise Overtime (OT)
+              </div>
+              {otHoursNum > 0 && (
+                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                  +{otHoursNum} OT HR{otHoursNum > 1 ? 'S' : ''}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  OT Hours (0–8)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="8"
+                  step="1"
+                  value={otHours}
+                  onChange={(e) => {
+                    const hrs = e.target.value;
+                    setOtHours(hrs);
+                    if (Number(hrs) <= 0) setOtTarget('0');
+                  }}
+                  className="input-field py-1.5 text-sm font-bold tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  OT Target Units
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step={mode === 'DECIMAL' ? '0.001' : '1'}
+                  disabled={otHoursNum <= 0}
+                  value={otHoursNum > 0 ? otTarget : '0'}
+                  onChange={(e) => setOtTarget(e.target.value)}
+                  placeholder="e.g. 160"
+                  className="input-field py-1.5 text-sm font-bold tabular-nums"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-600">
+              {otHoursNum > 0
+                ? `Adds OT1${otHoursNum > 1 ? `–OT${otHoursNum}` : ''} right after 5:00 PM for this line only.`
+                : 'Leave OT Hours at 0 if this line has no overtime today.'}
+            </p>
+          </div>
+
           <div>
             <label className="label-text">Notes</label>
             <input
@@ -866,8 +959,20 @@ export const TargetConfigView: React.FC = () => {
               </thead>
               <tbody>
                 {preview.map((row) => (
-                  <tr key={row.hourNo} className="hover:bg-slate-50">
-                    <td className="table-td font-bold text-navy-900">{row.label}</td>
+                  <tr
+                    key={row.hourNo}
+                    className={row.isOvertime ? 'bg-amber-50/70 hover:bg-amber-50' : 'hover:bg-slate-50'}
+                  >
+                    <td className="table-td font-bold text-navy-900">
+                      <span className="inline-flex items-center gap-1.5">
+                        {row.label}
+                        {row.isOvertime && (
+                          <span className="rounded bg-amber-500 px-1.5 py-0 text-[9px] font-bold uppercase text-white">
+                            OT
+                          </span>
+                        )}
+                      </span>
+                    </td>
                     <td className="table-td text-slate-600 tabular-nums">
                       {formatTime12h(row.startTime)} – {formatTime12h(row.endTime)}
                     </td>
@@ -882,6 +987,72 @@ export const TargetConfigView: React.FC = () => {
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+
+      {/* Line-wise Overtime (OT) Overview Strip */}
+      <div className="card overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-navy-900">
+              Line-wise Daily Target &amp; Overtime (OT) Overview — {selectedDate}
+            </h3>
+            <p className="text-xs text-slate-500">Click any line to quickly adjust its regular target or overtime hours</p>
+          </div>
+          <span className="text-xs font-bold text-amber-700">
+            {
+              db.dailyTargets.filter(
+                (dt) => dt.productionDate === selectedDate && dt.shiftId === shift.id && (dt.otHours || 0) > 0,
+              ).length
+            }{' '}
+            line(s) with OT
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 p-4">
+          {db.productionLines.map((line) => {
+            const dt = db.dailyTargets.find(
+              (x) => x.productionDate === selectedDate && x.lineId === line.id && x.shiftId === shift.id,
+            );
+            const hasOt = (dt?.otHours || 0) > 0;
+            return (
+              <button
+                key={line.id}
+                type="button"
+                onClick={() => {
+                  setLineId(line.id);
+                  setDailyTarget(String(dt?.dailyTarget ?? 0));
+                  setOtHours(String(dt?.otHours ?? 0));
+                  setOtTarget(String(dt?.otTarget ?? 0));
+                  if (dt?.allocationMode) setMode(dt.allocationMode);
+                  setNotes(dt?.notes ?? '');
+                }}
+                className={`rounded-xl border p-3 text-left transition-all ${
+                  activeLineId === line.id
+                    ? 'border-navy-900 ring-1 ring-navy-900 bg-navy-50/60'
+                    : hasOt
+                      ? 'border-amber-300 bg-amber-50/60 hover:border-amber-500'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-bold text-navy-900 truncate">{line.name}</span>
+                  {hasOt && (
+                    <span className="rounded bg-amber-500 px-1.5 py-0 text-[9px] font-bold text-white shrink-0">
+                      +{dt!.otHours}h OT
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-600 tabular-nums mt-1">
+                  Reg: <strong>{dt ? formatNumber(dt.dailyTarget) : '—'}</strong>
+                </p>
+                {hasOt && (
+                  <p className="text-[11px] text-amber-800 font-semibold tabular-nums">
+                    OT: +{formatNumber(dt?.otTarget ?? 0)}
+                  </p>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

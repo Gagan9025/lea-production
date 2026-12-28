@@ -108,6 +108,10 @@ export interface DailyTarget {
   shiftId: string;
   dailyTarget: number;
   totalHours: number;
+  /** Optional line-wise overtime hours (e.g. 0, 1, 2, 3) after regular end time */
+  otHours?: number;
+  /** Optional line-wise overtime target units distributed across OT1, OT2, ... */
+  otTarget?: number;
   allocationMode: AllocationMode;
   notes: string;
   createdBy: string;
@@ -128,6 +132,7 @@ export interface HourlyTarget {
   endTime: string;
   targetQty: number;
   cumulativeTarget: number;
+  isOvertime?: boolean;
 }
 
 export interface ShortageReason {

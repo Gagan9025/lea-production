@@ -327,11 +327,24 @@ export const LineSuperiorDashboard: React.FC = () => {
                 return (
                   <div
                     key={slot.hourNo}
-                    className={`p-4 space-y-3 ${slot.status === 'REJECTED' ? 'bg-rose-50/50' : 'bg-white'}`}
+                    className={`p-4 space-y-3 ${
+                      slot.status === 'REJECTED'
+                        ? 'bg-rose-50/50'
+                        : slot.hourLabel.startsWith('OT')
+                          ? 'bg-amber-50/45'
+                          : 'bg-white'
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-base font-bold text-navy-900">{slot.hourLabel}</p>
+                        <p className="text-base font-bold text-navy-900 inline-flex items-center gap-1.5">
+                          {slot.hourLabel}
+                          {slot.hourLabel.startsWith('OT') && (
+                            <span className="rounded bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                              Overtime
+                            </span>
+                          )}
+                        </p>
                         <p className="text-xs text-slate-500 tabular-nums">
                           {formatTime12h(slot.startTime)} – {formatTime12h(slot.endTime)}
                         </p>
@@ -465,7 +478,14 @@ export const LineSuperiorDashboard: React.FC = () => {
                         }
                       >
                         <td className="table-td">
-                          <p className="font-bold text-navy-900">{slot.hourLabel}</p>
+                          <p className="font-bold text-navy-900 inline-flex items-center gap-1.5">
+                            {slot.hourLabel}
+                            {slot.hourLabel.startsWith('OT') && (
+                              <span className="rounded bg-amber-500 px-1.5 py-0 text-[9px] font-bold uppercase text-white">
+                                OT
+                              </span>
+                            )}
+                          </p>
                           <p className="text-[11px] text-slate-400 tabular-nums">
                             {formatTime12h(slot.startTime)}–{formatTime12h(slot.endTime)}
                           </p>
