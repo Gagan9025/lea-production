@@ -66,19 +66,19 @@ export const BrandSplashLoader: React.FC<{ onComplete: () => void }> = ({ onComp
       role="status"
       aria-live="polite"
       aria-label={`Loading ${progress}%`}
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-between overflow-hidden select-none transition-opacity duration-500 ${
+      className={`fixed inset-0 z-[100] h-[100dvh] w-full flex flex-col items-center justify-between overflow-hidden select-none transition-opacity duration-500 ${
         exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
       style={{
         background:
-          'radial-gradient(ellipse at 50% 38%, #6B1410 0%, #3E0808 48%, #160304 100%)',
+          'radial-gradient(ellipse at 50% 42%, #6B1410 0%, #3E0808 52%, #160304 100%)',
       }}
     >
-      {/* Geometric Aditya Birla Sunburst Background Rays */}
+      {/* Geometric Aditya Birla Sunburst Background Rays (balanced for portrait mobile & widescreen laptop) */}
       <svg
-        viewBox="0 0 800 1000"
+        viewBox="0 0 1200 900"
         preserveAspectRatio="xMidYMid slice"
-        className="absolute inset-0 w-full h-full opacity-55 pointer-events-none"
+        className="absolute inset-0 w-full h-full opacity-60 pointer-events-none"
         aria-hidden="true"
       >
         <defs>
@@ -90,18 +90,20 @@ export const BrandSplashLoader: React.FC<{ onComplete: () => void }> = ({ onComp
             <stop offset="0%" stopColor="#B91C1C" stopOpacity="0.34" />
             <stop offset="100%" stopColor="#1A0304" stopOpacity="0.05" />
           </linearGradient>
-          <radialGradient id="ab-center-halo" cx="50%" cy="40%" r="42%">
+          <radialGradient id="ab-center-halo" cx="50%" cy="42%" r="44%">
             <stop offset="0%" stopColor="#FCD34D" stopOpacity="0.26" />
-            <stop offset="60%" stopColor="#DC2626" stopOpacity="0.08" />
+            <stop offset="60%" stopColor="#DC2626" stopOpacity="0.09" />
             <stop offset="100%" stopColor="#000000" stopOpacity="0" />
           </radialGradient>
         </defs>
-        <polygon points="400,0 180,460 620,460" fill="url(#ab-ray-red)" />
-        <polygon points="400,460 0,60 0,460" fill="url(#ab-ray-gold)" />
-        <polygon points="400,460 800,60 800,460" fill="url(#ab-ray-gold)" />
-        <polygon points="400,460 90,1000 340,1000" fill="url(#ab-ray-red)" />
-        <polygon points="400,460 460,1000 710,1000" fill="url(#ab-ray-gold)" />
-        <circle cx="400" cy="400" r="280" fill="url(#ab-center-halo)" />
+        <polygon points="600,0 320,420 880,420" fill="url(#ab-ray-red)" />
+        <polygon points="600,420 0,0 0,340" fill="url(#ab-ray-gold)" />
+        <polygon points="600,420 1200,0 1200,340" fill="url(#ab-ray-gold)" />
+        <polygon points="600,420 0,560 0,900 180,900" fill="url(#ab-ray-red)" />
+        <polygon points="600,420 1200,560 1200,900 1020,900" fill="url(#ab-ray-red)" />
+        <polygon points="600,420 260,900 500,900" fill="url(#ab-ray-gold)" />
+        <polygon points="600,420 700,900 940,900" fill="url(#ab-ray-gold)" />
+        <circle cx="600" cy="390" r="340" fill="url(#ab-center-halo)" />
       </svg>
 
       {/* Ambient Floating Golden Spark Particles */}
@@ -124,12 +126,12 @@ export const BrandSplashLoader: React.FC<{ onComplete: () => void }> = ({ onComp
       </div>
 
       {/* Top Spacer for Safe Area */}
-      <div className="h-8 sm:h-12 shrink-0" />
+      <div className="h-4 sm:h-8 lg:h-10 shrink-0" />
 
       {/* Centerpiece: Official Logo + Golden Progress Ring + Bar */}
-      <div className="relative z-10 flex flex-col items-center px-6 w-full max-w-md">
+      <div className="relative z-10 flex flex-col items-center px-6 w-full max-w-lg">
         {/* Official Logo Frame with Warm Golden Back-Glow */}
-        <div className="relative mb-8 sm:mb-10">
+        <div className="relative mb-5 sm:mb-7 lg:mb-8">
           <div
             className="absolute -inset-4 rounded-3xl blur-2xl opacity-65 pointer-events-none"
             style={{
@@ -137,17 +139,17 @@ export const BrandSplashLoader: React.FC<{ onComplete: () => void }> = ({ onComp
                 'radial-gradient(circle, rgba(251,191,36,0.55) 0%, rgba(185,28,28,0.35) 60%, transparent 100%)',
             }}
           />
-          <div className="relative rounded-2xl bg-white px-5 py-4 sm:px-7 sm:py-5 shadow-[0_22px_60px_-10px_rgba(0,0,0,0.65)] ring-2 ring-amber-300/50">
+          <div className="relative rounded-2xl bg-white px-5 py-3.5 sm:px-7 sm:py-5 shadow-[0_22px_60px_-10px_rgba(0,0,0,0.65)] ring-2 ring-amber-300/50">
             <img
               src="/logo.png"
               alt="Aditya Birla Lifestyle Brands"
-              className="h-28 sm:h-36 w-auto max-w-[72vw] object-contain"
+              className="h-24 sm:h-28 lg:h-32 xl:h-36 w-auto max-w-[72vw] object-contain"
             />
           </div>
         </div>
 
         {/* Concentric Golden Glowing Progress Ring */}
-        <div className="relative h-36 w-36 sm:h-40 sm:w-40 flex items-center justify-center mb-7">
+        <div className="relative h-32 w-32 sm:h-36 sm:w-36 lg:h-40 lg:w-40 flex items-center justify-center mb-5 sm:mb-6">
           {/* Outer slow-rotating dotted halo */}
           <svg
             viewBox="0 0 140 140"
@@ -224,7 +226,7 @@ export const BrandSplashLoader: React.FC<{ onComplete: () => void }> = ({ onComp
         </div>
 
         {/* Glowing Horizontal Metallic Progress Bar */}
-        <div className="w-full max-w-[300px] sm:max-w-[340px]">
+        <div className="w-full max-w-[290px] sm:max-w-[360px] lg:max-w-[420px]">
           <div className="relative h-2.5 w-full rounded-full bg-[#240506]/90 ring-1 ring-amber-300/45 overflow-visible shadow-inner">
             <div
               className="relative h-full rounded-full transition-[width] duration-75 ease-out"
