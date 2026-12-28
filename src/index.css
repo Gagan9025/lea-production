@@ -93,3 +93,35 @@
 .sidebar-scroll::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.18);
 }
+
+/* Luxury Aditya Birla Splash Loader Animations */
+@keyframes splash-spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes splash-particle-float {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: translateY(0px) scale(0.8);
+  }
+  50% {
+    opacity: 0.95;
+    transform: translateY(-16px) scale(1.25);
+  }
+}
+
+.splash-spin-slow {
+  animation: splash-spin-slow 16s linear infinite;
+}
+
+.splash-particle {
+  animation-name: splash-particle-float;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
