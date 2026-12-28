@@ -60,12 +60,16 @@ const listeners = new Set<Listener>();
 let broadcastChannel: BroadcastChannel | null = null;
 
 if (typeof window !== 'undefined') {
-  if ('BroadcastChannel' in window) {
-    broadcastChannel = new BroadcastChannel(CHANNEL_NAME);
-    broadcastChannel.onmessage = (msg) => {
-      memoryCache = null; // Force reload from localStorage
-      listeners.forEach((fn) => fn(msg.data));
-    };
+  try {
+    if ('BroadcastChannel' in window) {
+      broadcastChannel = new BroadcastChannel(CHANNEL_NAME);
+      broadcastChannel.onmessage = (msg) => {
+        memoryCache = null; // Force reload from localStorage
+        listeners.forEach((fn) => fn(msg.data));
+      };
+    }
+  } catch {
+    broadcastChannel = null; // Restricted WebView fallback
   }
   // Fallback cross-tab listener
   window.addEventListener('storage', (e) => {
@@ -77,6 +81,27 @@ if (typeof window !== 'undefined') {
 }
 
 let memoryCache: DatabaseState | null = null;
+let persistTimer: number | null = null;
+
+function persistLocalSafe(state: DatabaseState, immediate = false): void {
+  const write = () => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+      // Never crash an installed PWA if storage quota is full or blocked
+      console.warn('[LocalStorage persist skipped]', err);
+    }
+  };
+  if (persistTimer !== null) {
+    window.clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  if (immediate || typeof window === 'undefined') {
+    write();
+  } else {
+    persistTimer = window.setTimeout(write, 250);
+  }
+}
 
 function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -138,9 +163,14 @@ function saveState(
 ): void {
   const prev = memoryCache;
   memoryCache = next;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  // Debounce disk writes during rapid multi-collection Firestore startup bursts
+  persistLocalSafe(next, event.type !== 'firebase.sync');
   listeners.forEach((fn) => fn(event));
-  broadcastChannel?.postMessage(event);
+  try {
+    broadcastChannel?.postMessage(event);
+  } catch {
+    // Ignore BroadcastChannel errors in restricted WebViews
+  }
 
   // Persist diff atomically to live Cloud Firestore ONLY after initial probe/seed completes
   if (firebaseEnabled && !options?.skipRemoteSync && isFirestoreReady()) {
@@ -330,8 +360,16 @@ export function loadDemoDatabase(): void {
 // Use sessionStorage so opening the app fresh / a second time on mobile always
 // shows the Login Page with ALL IDs visible, while keeping refresh logged in.
 function getSessionStorage(): Storage | null {
-  if (typeof window !== 'undefined' && window.sessionStorage) return window.sessionStorage;
-  if (typeof localStorage !== 'undefined') return localStorage;
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) return window.sessionStorage;
+  } catch {
+    // Restricted WebView
+  }
+  try {
+    if (typeof localStorage !== 'undefined') return localStorage;
+  } catch {
+    // Storage disabled
+  }
   return null;
 }
 
@@ -371,7 +409,11 @@ export function signIn(identifier: string, password: string): User {
   }
 
   user.lastLoginAt = new Date().toISOString();
-  getSessionStorage()?.setItem(SESSION_KEY, user.id);
+  try {
+    getSessionStorage()?.setItem(SESSION_KEY, user.id);
+  } catch {
+    // Keep in-memory session active even if storage is blocked
+  }
   appendAudit(db, user, 'LOGIN_SUCCESS', 'AUTH', user.userCode, null, `Signed in as ${user.roleCode}.`);
   saveState(db, { type: 'auth.signedIn', payload: { userId: user.id } });
   return { ...user };
@@ -384,7 +426,11 @@ export function signOut(actorId?: string): void {
     appendAudit(db, actor, 'LOGOUT', 'AUTH', actor.userCode, null, 'User signed out.');
     saveState(db, { type: 'auth.signedOut' });
   }
-  getSessionStorage()?.removeItem(SESSION_KEY);
+  try {
+    getSessionStorage()?.removeItem(SESSION_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
   try {
     localStorage.removeItem(SESSION_KEY); // Also clean up any older persisted session
   } catch {

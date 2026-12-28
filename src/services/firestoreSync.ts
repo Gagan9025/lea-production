@@ -197,8 +197,13 @@ export async function startFirestoreSync(options: {
 
   try {
     const fdb = getFirestoreDb();
-    // Probe meta/config — guarantees Firestore was completely seeded (not just 1 stray user doc)
-    const metaSnap = await getDoc(doc(fdb, 'meta', 'config'));
+    // Probe meta/config with a 10s guard so slow mobile networks don't hang in 'connecting' forever
+    const metaSnap = await Promise.race([
+      getDoc(doc(fdb, 'meta', 'config')),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Connection timed out waiting for Cloud Firestore.')), 10000),
+      ),
+    ]);
     if (!metaSnap.exists()) {
       await seedDatabaseToFirestore(options.getInitialSeed());
     } else {

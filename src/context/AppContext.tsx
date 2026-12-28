@@ -42,11 +42,13 @@ interface AppContextValue {
   unreadNotificationCount: number;
   pendingApprovalCount: number;
   syncState: FirestoreSyncState;
+  isOnline: boolean;
   retrySync: () => void;
   loaderState: GlobalLoaderState;
   triggerLoader: (mode: LoaderMode, message?: string, durationMs?: number) => void;
   setUploadProgress: (progress: number | null, message?: string) => void;
   dismissLoader: () => void;
+  forceDismissLoader: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -61,6 +63,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [syncState, setSyncState] = useState<FirestoreSyncState>(() => getSyncState());
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  );
   const [loaderState, setLoaderState] = useState<GlobalLoaderState>({
     visible: true,
     mode: 'startup',
@@ -98,11 +103,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const dismissLoader = useCallback(() => {
-    setLoaderState((prev) =>
-      prev.mode === 'network' && typeof navigator !== 'undefined' && !navigator.onLine
-        ? prev
-        : { ...prev, visible: false, progressOverride: null },
-    );
+    setLoaderState((prev) => ({ ...prev, visible: false, progressOverride: null }));
+  }, []);
+
+  const forceDismissLoader = useCallback(() => {
+    setLoaderState((prev) => ({ ...prev, visible: false, progressOverride: null }));
   }, []);
 
   const refresh = useCallback(() => {
@@ -127,21 +132,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     initRealtimeBackend(true);
   }, [triggerLoader]);
 
-  // Monitor browser network connectivity for automatic obsidian-gold offline loader
+  // Monitor network connectivity & app foreground resume (safe for installed PWAs)
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    let offlineTimer: number | null = null;
+
     const handleOffline = () => {
-      triggerLoader('network', 'NETWORK CONNECTION LOST — RECONNECTING');
+      setIsOnline(false);
+      // Short debounce avoids flashing the full-screen loader on momentary 5G/4G handoffs
+      if (offlineTimer) window.clearTimeout(offlineTimer);
+      offlineTimer = window.setTimeout(() => {
+        if (!navigator.onLine) {
+          triggerLoader('network', 'NETWORK CONNECTION LOST — RECONNECTING');
+        }
+      }, 1500);
     };
     const handleOnline = () => {
+      setIsOnline(true);
+      if (offlineTimer) {
+        window.clearTimeout(offlineTimer);
+        offlineTimer = null;
+      }
       triggerLoader('sync', 'CONNECTION RESTORED — SYNCING LIVE DATA', 800);
       initRealtimeBackend(true);
     };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        const online = navigator.onLine;
+        setIsOnline(online);
+        if (online && getSyncState().status === 'error') {
+          initRealtimeBackend(true);
+        }
+      }
+    };
+
     window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
+      if (offlineTimer) window.clearTimeout(offlineTimer);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [triggerLoader]);
 
@@ -230,11 +262,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unreadNotificationCount,
       pendingApprovalCount,
       syncState,
+      isOnline,
       retrySync,
       loaderState,
       triggerLoader,
       setUploadProgress,
       dismissLoader,
+      forceDismissLoader,
     }),
     [
       db,
@@ -250,11 +284,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unreadNotificationCount,
       pendingApprovalCount,
       syncState,
+      isOnline,
       retrySync,
       loaderState,
       triggerLoader,
       setUploadProgress,
       dismissLoader,
+      forceDismissLoader,
     ],
   );
 

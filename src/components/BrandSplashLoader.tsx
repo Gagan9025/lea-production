@@ -11,6 +11,7 @@ export interface BrandLoaderProps {
   durationMs?: number;
   onComplete?: () => void;
   onRetry?: () => void;
+  onDismiss?: () => void;
 }
 
 const PARTICLES = [
@@ -72,6 +73,7 @@ export const BrandSplashLoader: React.FC<BrandLoaderProps> = ({
   durationMs,
   onComplete,
   onRetry,
+  onDismiss,
 }) => {
   const [animProgress, setAnimProgress] = useState(mode === 'network' ? 35 : 0);
   const [exiting, setExiting] = useState(false);
@@ -86,8 +88,20 @@ export const BrandSplashLoader: React.FC<BrandLoaderProps> = ({
     const start = performance.now();
     let rafId = 0;
     let doneTimer = 0;
+    let finished = false;
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      setAnimProgress(100);
+      setExiting(true);
+      doneTimer = window.setTimeout(() => {
+        onComplete?.();
+      }, 280);
+    };
 
     const tick = (now: number) => {
+      if (finished) return;
       const t = Math.min(1, (now - start) / Math.max(180, effectiveDuration));
       const eased = 1 - Math.pow(1 - t, 2.2);
       const pct = Math.min(100, Math.round(eased * 100));
@@ -96,17 +110,19 @@ export const BrandSplashLoader: React.FC<BrandLoaderProps> = ({
       if (t < 1) {
         rafId = requestAnimationFrame(tick);
       } else {
-        setExiting(true);
-        doneTimer = window.setTimeout(() => {
-          onComplete?.();
-        }, 280);
+        finish();
       }
     };
 
+    // Wall-clock safety fallback so throttled mobile WebAPK frames never freeze the splash
+    const safetyTimer = window.setTimeout(finish, Math.max(400, effectiveDuration) + 700);
+
     rafId = requestAnimationFrame(tick);
     return () => {
+      finished = true;
       cancelAnimationFrame(rafId);
       window.clearTimeout(doneTimer);
+      window.clearTimeout(safetyTimer);
     };
   }, [mode, effectiveDuration, isIndefinite, progressOverride, onComplete]);
 
@@ -402,7 +418,7 @@ export const BrandSplashLoader: React.FC<BrandLoaderProps> = ({
           </p>
 
           {mode === 'network' && (
-            <div className="mt-4 flex justify-center">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={onRetry}
@@ -411,6 +427,15 @@ export const BrandSplashLoader: React.FC<BrandLoaderProps> = ({
                 <RefreshCw className="h-3.5 w-3.5" />
                 Retry Connection
               </button>
+              {onDismiss && (
+                <button
+                  type="button"
+                  onClick={onDismiss}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/20 transition-colors"
+                >
+                  Continue Offline
+                </button>
+              )}
             </div>
           )}
         </div>
