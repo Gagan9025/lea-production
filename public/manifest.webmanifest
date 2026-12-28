@@ -1,0 +1,32 @@
+{
+  "name": "Aditya Birla Lifestyle Brands — Hourly Production",
+  "short_name": "ABLB Prod",
+  "description": "Official Hourly Production Management System with live Cloud Firestore sync, zone subtotals, OT tracking, and drop reason approvals.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090807",
+  "theme_color": "#0B1F3A",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
