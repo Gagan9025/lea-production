@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "Aditya Birla Lifestyle Brands — Hourly Production",
   "short_name": "ABLB Prod",
   "description": "Official Hourly Production Management System with live Cloud Firestore sync, zone subtotals, OT tracking, and drop reason approvals.",
