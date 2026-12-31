@@ -1,13 +1,12 @@
 /**
- * PLANT STRUCTURE CONFIGURATION (EDIT YOUR REAL ZONES & LINES HERE)
- * -----------------------------------------------------------------
- * Current setup:
- *   - Zone 1: Lines 1–6  (6 lines)
- *   - Zone 2: Lines 7–10 (4 lines)
- *   - Zone 3: Lines 11–15 (5 lines)
+ * PLANT STRUCTURE CONFIGURATION
+ * -----------------------------
+ * Real floor setup (3 Zones, 14 Production Lines, 14 Line Supervisors):
+ *   - Zone 1 (Z1): L1–L6  (6 lines)
+ *   - Zone 2 (Z2): L7–L10 (4 lines)
+ *   - Zone 3 (Z3): L11–L14 (4 lines)
  *
- * Total = 15 lines. If one line number should be skipped/removed to make 14,
- * Note: The app starts clean with no demo data so Admin adds zones, lines, and accounts manually.
+ * Total = 14 lines.
  */
 
 export interface PlantZoneConfig {
@@ -45,30 +44,29 @@ export const PLANT_ZONES: PlantZoneConfig[] = [
   {
     id: 'zone-3',
     zoneCode: 'ZONE-3',
-    name: 'Zone 3 (Lines 11–15)',
-    description: 'Production Lines 11 through 15',
+    name: 'Zone 3 (Lines 11–14)',
+    description: 'Production Lines 11 through 14',
   },
 ];
 
 export const PLANT_LINES: PlantLineConfig[] = [
-  // ================= ZONE 1: LINES 1–6 =================
-  { id: 'line-1', lineCode: 'LINE-01', name: 'Line 1', zoneId: 'zone-1', department: 'Zone 1 Floor', description: 'Primary assembly line 1', capacityPerHour: 100, defaultDailyTarget: 705, supervisorName: 'Karthik Rao' },
-  { id: 'line-2', lineCode: 'LINE-02', name: 'Line 2', zoneId: 'zone-1', department: 'Zone 1 Floor', description: 'Assembly line 2', capacityPerHour: 95, defaultDailyTarget: 640, supervisorName: 'Deepa Sharma' },
-  { id: 'line-3', lineCode: 'LINE-03', name: 'Line 3', zoneId: 'zone-1', department: 'Zone 1 Floor', description: 'Assembly line 3', capacityPerHour: 95, defaultDailyTarget: 640, supervisorName: 'Arun Kumar' },
-  { id: 'line-4', lineCode: 'LINE-04', name: 'Line 4', zoneId: 'zone-1', department: 'Zone 1 Floor', description: 'Assembly line 4', capacityPerHour: 90, defaultDailyTarget: 600, supervisorName: 'Kavitha R' },
-  { id: 'line-5', lineCode: 'LINE-05', name: 'Line 5', zoneId: 'zone-1', department: 'Zone 1 Floor', description: 'Assembly line 5', capacityPerHour: 90, defaultDailyTarget: 600, supervisorName: 'Naveen S' },
-  { id: 'line-6', lineCode: 'LINE-06', name: 'Line 6', zoneId: 'zone-1', department: 'Zone 1 Floor', description: 'Assembly line 6', capacityPerHour: 85, defaultDailyTarget: 560, supervisorName: 'Divya Nair' },
+  // ================= ZONE 1 (Z1): LINES 1–6 =================
+  { id: 'line-1', lineCode: 'LINE-01', name: 'Line 1', zoneId: 'zone-1', department: 'Zone 1 Floor', description: 'Production line 1', capacityPerHour: 100, defaultDailyTarget: 705, supervisorName: 'Veena' },
+  { id: 'line-2', lineCode: 'LINE-02', name: 'Line 2', zoneId: 'zone-1', department: 'Zone 1 Floor', description: 'Production line 2', capacityPerHour: 100, defaultDailyTarget: 640, supervisorName: 'Jagadheesh' },
+  { id: 'line-3', lineCode: 'LINE-03', name: 'Line 3', zoneId: 'zone-1', department: 'Zone 1 Floor', description: 'Production line 3', capacityPerHour: 100, defaultDailyTarget: 640, supervisorName: 'Yashodha' },
+  { id: 'line-4', lineCode: 'LINE-04', name: 'Line 4', zoneId: 'zone-1', department: 'Zone 1 Floor', description: 'Production line 4', capacityPerHour: 100, defaultDailyTarget: 600, supervisorName: 'Pradheep' },
+  { id: 'line-5', lineCode: 'LINE-05', name: 'Line 5', zoneId: 'zone-1', department: 'Zone 1 Floor', description: 'Production line 5', capacityPerHour: 100, defaultDailyTarget: 600, supervisorName: 'Sujatha' },
+  { id: 'line-6', lineCode: 'LINE-06', name: 'Line 6', zoneId: 'zone-1', department: 'Zone 1 Floor', description: 'Production line 6', capacityPerHour: 100, defaultDailyTarget: 560, supervisorName: 'Nagesh' },
 
-  // ================= ZONE 2: LINES 7–10 =================
-  { id: 'line-7', lineCode: 'LINE-07', name: 'Line 7', zoneId: 'zone-2', department: 'Zone 2 Floor', description: 'Assembly line 7', capacityPerHour: 85, defaultDailyTarget: 520, supervisorName: 'Ramesh Iyer' },
-  { id: 'line-8', lineCode: 'LINE-08', name: 'Line 8', zoneId: 'zone-2', department: 'Zone 2 Floor', description: 'Assembly line 8', capacityPerHour: 110, defaultDailyTarget: 800, supervisorName: 'Suresh Menon' },
-  { id: 'line-9', lineCode: 'LINE-09', name: 'Line 9', zoneId: 'zone-2', department: 'Zone 2 Floor', description: 'Assembly line 9', capacityPerHour: 95, defaultDailyTarget: 680, supervisorName: 'Meena Krishnan' },
-  { id: 'line-10', lineCode: 'LINE-10', name: 'Line 10', zoneId: 'zone-2', department: 'Zone 2 Floor', description: 'Assembly line 10', capacityPerHour: 90, defaultDailyTarget: 600, supervisorName: 'Prakash Raj' },
+  // ================= ZONE 2 (Z2): LINES 7–10 =================
+  { id: 'line-7', lineCode: 'LINE-07', name: 'Line 7', zoneId: 'zone-2', department: 'Zone 2 Floor', description: 'Production line 7', capacityPerHour: 100, defaultDailyTarget: 520, supervisorName: 'Suresh' },
+  { id: 'line-8', lineCode: 'LINE-08', name: 'Line 8', zoneId: 'zone-2', department: 'Zone 2 Floor', description: 'Production line 8', capacityPerHour: 100, defaultDailyTarget: 800, supervisorName: 'Jayalakshmi' },
+  { id: 'line-9', lineCode: 'LINE-09', name: 'Line 9', zoneId: 'zone-2', department: 'Zone 2 Floor', description: 'Production line 9', capacityPerHour: 100, defaultDailyTarget: 680, supervisorName: 'Mangalamma' },
+  { id: 'line-10', lineCode: 'LINE-10', name: 'Line 10', zoneId: 'zone-2', department: 'Zone 2 Floor', description: 'Production line 10', capacityPerHour: 100, defaultDailyTarget: 600, supervisorName: 'Jayaram' },
 
-  // ================= ZONE 3: LINES 11–15 =================
-  { id: 'line-11', lineCode: 'LINE-11', name: 'Line 11', zoneId: 'zone-3', department: 'Zone 3 Floor', description: 'Finishing line 11', capacityPerHour: 85, defaultDailyTarget: 600, supervisorName: 'Sneha Kulkarni' },
-  { id: 'line-12', lineCode: 'LINE-12', name: 'Line 12', zoneId: 'zone-3', department: 'Zone 3 Floor', description: 'Finishing line 12', capacityPerHour: 85, defaultDailyTarget: 560, supervisorName: 'Harish V' },
-  { id: 'line-13', lineCode: 'LINE-13', name: 'Line 13', zoneId: 'zone-3', department: 'Zone 3 Floor', description: 'Finishing line 13', capacityPerHour: 80, defaultDailyTarget: 520, supervisorName: 'Lakshmi M' },
-  { id: 'line-14', lineCode: 'LINE-14', name: 'Line 14', zoneId: 'zone-3', department: 'Zone 3 Floor', description: 'Finishing line 14', capacityPerHour: 90, defaultDailyTarget: 640, supervisorName: 'Santhosh P' },
-  { id: 'line-15', lineCode: 'LINE-15', name: 'Line 15', zoneId: 'zone-3', department: 'Zone 3 Floor', description: 'Finishing line 15', capacityPerHour: 85, defaultDailyTarget: 560, supervisorName: 'Revathi K' },
+  // ================= ZONE 3 (Z3): LINES 11–14 =================
+  { id: 'line-11', lineCode: 'LINE-11', name: 'Line 11', zoneId: 'zone-3', department: 'Zone 3 Floor', description: 'Production line 11', capacityPerHour: 100, defaultDailyTarget: 600, supervisorName: 'Sarasamma' },
+  { id: 'line-12', lineCode: 'LINE-12', name: 'Line 12', zoneId: 'zone-3', department: 'Zone 3 Floor', description: 'Production line 12', capacityPerHour: 100, defaultDailyTarget: 560, supervisorName: 'Krishnaveni' },
+  { id: 'line-13', lineCode: 'LINE-13', name: 'Line 13', zoneId: 'zone-3', department: 'Zone 3 Floor', description: 'Production line 13', capacityPerHour: 100, defaultDailyTarget: 520, supervisorName: 'Vishalakshi' },
+  { id: 'line-14', lineCode: 'LINE-14', name: 'Line 14', zoneId: 'zone-3', department: 'Zone 3 Floor', description: 'Production line 14', capacityPerHour: 100, defaultDailyTarget: 640, supervisorName: 'Harish' },
 ];
