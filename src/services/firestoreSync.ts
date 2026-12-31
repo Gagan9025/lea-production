@@ -2,7 +2,6 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs,
   onSnapshot,
   setDoc,
   writeBatch,
@@ -145,35 +144,6 @@ export async function seedDatabaseToFirestore(state: DatabaseState): Promise<voi
 
   await commitBatchOps(ops, true);
   firestoreReady = true;
-}
-
-export async function clearAndSeedFirestore(state: DatabaseState): Promise<void> {
-  if (!firebaseEnabled) return;
-  emitStatus({ status: 'seeding', errorMessage: null });
-  const fdb = getFirestoreDb();
-
-  // Delete all existing docs in operational collections (skipping immutable audit/approval/revision logs per rules)
-  const deletableCollections: FirestoreCollectionName[] = [
-    'zones',
-    'production_lines',
-    'users',
-    'daily_targets',
-    'hourly_targets',
-    'hourly_production',
-    'notifications',
-  ];
-
-  for (const colName of deletableCollections) {
-    const snap = await getDocs(collection(fdb, colName));
-    if (snap.empty) continue;
-    for (let i = 0; i < snap.docs.length; i += MAX_BATCH_OPS) {
-      const batch = writeBatch(fdb);
-      snap.docs.slice(i, i + MAX_BATCH_OPS).forEach((d) => batch.delete(d.ref));
-      await batch.commit();
-    }
-  }
-
-  await seedDatabaseToFirestore(state);
 }
 
 /**

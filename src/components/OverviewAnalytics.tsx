@@ -35,9 +35,11 @@ export const OverviewAnalytics: React.FC<{
   compact?: boolean;
 }> = ({ onOpenLine, onOpenApprovals }) => {
   const { db, currentUser, selectedDate, selectedShiftId } = useApp();
-  if (!currentUser) return null;
 
-  const lines = useMemo(() => getAccessibleLines(currentUser, db), [currentUser, db]);
+  const lines = useMemo(
+    () => (currentUser ? getAccessibleLines(currentUser, db) : []),
+    [currentUser, db],
+  );
   const lineIds = useMemo(() => new Set(lines.map((l) => l.id)), [lines]);
 
   const metrics = useMemo(() => {
@@ -155,6 +157,8 @@ export const OverviewAnalytics: React.FC<{
       statusPie,
     };
   }, [db, lines, lineIds, selectedDate, selectedShiftId]);
+
+  if (!currentUser) return null;
 
   return (
     <div className="space-y-6">

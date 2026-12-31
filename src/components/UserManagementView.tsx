@@ -44,8 +44,6 @@ export const UserManagementView: React.FC = () => {
   // Deactivate confirmation
   const [toggleTarget, setToggleTarget] = useState<User | null>(null);
 
-  if (!currentUser) return null;
-
   const filteredUsers = useMemo(() => {
     return db.users.filter((u) => {
       if (roleFilter !== 'ALL' && u.roleCode !== roleFilter) return false;
@@ -59,10 +57,15 @@ export const UserManagementView: React.FC = () => {
     });
   }, [db.users, roleFilter, search]);
 
+  if (!currentUser) return null;
+
   const openCreateModal = () => {
     setEditingUser(null);
-    const nextNum = db.users.length + 1;
-    setUserCode(`LS-${String(nextNum).padStart(3, '0')}`);
+    const maxLsNum = db.users.reduce((max, u) => {
+      const m = /^LS-(\d+)$/i.exec(u.userCode.trim());
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, 0);
+    setUserCode(`LS-${String(maxLsNum + 1).padStart(3, '0')}`);
     setFullName('');
     setEmail('');
     setRoleCode('SUPERIOR');
@@ -176,8 +179,8 @@ export const UserManagementView: React.FC = () => {
         >
           <option value="ALL">All Roles</option>
           <option value="ADMIN">Main Admin</option>
-          <option value="INCHARGE">Production In-charge</option>
-          <option value="SUPERIOR">Line Superior</option>
+          <option value="INCHARGE">Zone In-charge</option>
+          <option value="SUPERIOR">Line Supervisor</option>
         </select>
       </div>
 

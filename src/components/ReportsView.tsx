@@ -43,9 +43,10 @@ export const ReportsView: React.FC = () => {
   const [lineFilter, setLineFilter] = useState('ALL');
   const [officialOnly, setOfficialOnly] = useState(true);
 
-  if (!currentUser) return null;
-
-  const lines = useMemo(() => getAccessibleLines(currentUser, db), [currentUser, db]);
+  const lines = useMemo(
+    () => (currentUser ? getAccessibleLines(currentUser, db) : []),
+    [currentUser, db],
+  );
   const lineIds = useMemo(() => new Set(lines.map((l) => l.id)), [lines]);
 
   const builtReport = useMemo(() => {
@@ -244,9 +245,16 @@ export const ReportsView: React.FC = () => {
         { header: 'Remarks', key: 'remarks', width: 34 },
         { header: 'Timestamp', key: 'ts', width: 22 },
       ];
+      const prodLineById = new Map(db.hourlyProduction.map((p) => [p.id, p.lineId]));
       rows = db.productionApprovals
-        .slice(-100)
-        .reverse()
+        .filter((pa) => {
+          if (currentUser?.roleCode === 'ADMIN' && lineFilter === 'ALL') return true;
+          const pLineId = prodLineById.get(pa.hourlyProductionId);
+          if (!pLineId || !lineIds.has(pLineId)) return false;
+          return lineFilter === 'ALL' ? true : pLineId === lineFilter;
+        })
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 150)
         .map((pa) => ({
           subId: pa.submissionId,
           rev: `#${pa.revisionNumber}`,
@@ -259,7 +267,9 @@ export const ReportsView: React.FC = () => {
     }
 
     return { columns, rows, summaryPairs };
-  }, [db, reportType, fromDate, toDate, lineFilter, lineIds, lines, officialOnly]);
+  }, [db, reportType, fromDate, toDate, lineFilter, lineIds, lines, officialOnly, currentUser?.roleCode]);
+
+  if (!currentUser) return null;
 
   const handleExport = (format: 'xlsx' | 'pdf') => {
     const label = REPORT_OPTIONS.find((r) => r.id === reportType)?.label || reportType;

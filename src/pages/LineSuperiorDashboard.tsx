@@ -49,18 +49,16 @@ export const LineSuperiorDashboard: React.FC = () => {
   // History modal
   const [historySlot, setHistorySlot] = useState<HourlySlotRow | null>(null);
 
-  if (!currentUser) return null;
-
   const currentLineId = assignedLines.some((l) => l.id === selectedLineId)
     ? selectedLineId
     : assignedLines[0]?.id || '';
   const currentLine = assignedLines.find((l) => l.id === currentLineId);
   const currentShift = db.shifts.find((s) => s.id === selectedShiftId) || db.shifts[0];
-  const isViewOnly = currentUser.accessLevel === 'VIEW_ONLY';
+  const isViewOnly = currentUser?.accessLevel === 'VIEW_ONLY';
 
   const slots = useMemo(
     () =>
-      currentLineId
+      currentUser && currentLineId
         ? getHourlySlots(currentUser, selectedDate, currentLineId, selectedShiftId)
         : [],
     [currentUser, selectedDate, currentLineId, selectedShiftId, db],
@@ -82,6 +80,16 @@ export const LineSuperiorDashboard: React.FC = () => {
       .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime())
       .slice(0, 60);
   }, [db.hourlyProduction, assignedLines]);
+
+  // Live preview inside modal
+  const liveMetrics = useMemo(() => {
+    if (!activeSlot || actualInput.trim() === '') return null;
+    const val = Number(actualInput);
+    if (!Number.isFinite(val) || val < 0) return null;
+    return calculateProductionMetrics(activeSlot.targetQty, val);
+  }, [activeSlot, actualInput]);
+
+  if (!currentUser) return null;
 
   const navItems: NavItem[] = [
     { id: 'entry', label: 'Hourly Entry', icon: NavIcons.Targets, badge: rejectedCount },
@@ -148,14 +156,6 @@ export const LineSuperiorDashboard: React.FC = () => {
       pushToast({ type: 'error', title: 'Submission failed', description: err.message });
     }
   };
-
-  // Live preview inside modal
-  const liveMetrics = useMemo(() => {
-    if (!activeSlot || actualInput.trim() === '') return null;
-    const val = Number(actualInput);
-    if (!Number.isFinite(val) || val < 0) return null;
-    return calculateProductionMetrics(activeSlot.targetQty, val);
-  }, [activeSlot, actualInput]);
 
   const handleSubmitEntry = (e: React.FormEvent) => {
     e.preventDefault();

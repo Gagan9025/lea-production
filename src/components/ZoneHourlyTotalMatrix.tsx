@@ -37,10 +37,8 @@ export const ZoneHourlyTotalMatrix: React.FC<{
   const [selectedZoneId, setSelectedZoneId] = useState<string>('ALL');
   const [hourFilterByZone, setHourFilterByZone] = useState<Record<string, number | null>>({});
 
-  if (!currentUser) return null;
-
   const accessibleLines = useMemo(
-    () => getAccessibleLines(currentUser, db),
+    () => (currentUser ? getAccessibleLines(currentUser, db) : []),
     [currentUser, db],
   );
   const shift = db.shifts.find((s) => s.id === selectedShiftId) || db.shifts[0];
@@ -74,10 +72,10 @@ export const ZoneHourlyTotalMatrix: React.FC<{
   const visibleZones = useMemo(() => {
     const activeZoneIds = new Set(accessibleLines.map((l) => l.zoneId).filter(Boolean));
     return db.zones.filter((z) => {
-      if (currentUser.roleCode === 'ADMIN') return activeZoneIds.has(z.id) || z.isActive;
+      if (currentUser?.roleCode === 'ADMIN') return activeZoneIds.has(z.id) || z.isActive;
       return activeZoneIds.has(z.id);
     });
-  }, [db.zones, accessibleLines, currentUser.roleCode]);
+  }, [db.zones, accessibleLines, currentUser?.roleCode]);
 
   const zonesToRender = useMemo(() => {
     if (selectedZoneId === 'ALL') return visibleZones;
@@ -202,7 +200,7 @@ export const ZoneHourlyTotalMatrix: React.FC<{
     });
   }, [zonesToRender, accessibleLines, db, selectedDate, selectedShiftId, hourSlots, includePending]);
 
-  if (matrixByZone.length === 0) return null;
+  if (!currentUser || matrixByZone.length === 0) return null;
 
   return (
     <div className="space-y-5">

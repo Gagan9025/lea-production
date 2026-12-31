@@ -43,13 +43,17 @@ export const LinesManagementView: React.FC = () => {
 
   const openCreate = () => {
     setEditing(null);
-    const nextChar = String.fromCharCode(65 + db.productionLines.length);
-    setLineCode(`LINE-${nextChar}`);
-    setName(`Line ${nextChar}`);
+    const maxLineNum = db.productionLines.reduce((max, l) => {
+      const m = /^LINE-(\d+)$/i.exec(l.lineCode.trim());
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, 0);
+    const nextNum = maxLineNum + 1;
+    setLineCode(`LINE-${String(nextNum).padStart(2, '0')}`);
+    setName(`Line ${nextNum}`);
     setZoneId(db.zones[0]?.id || '');
-    setDepartment('Assembly Plant 1');
+    setDepartment('Production Floor');
     setDescription('');
-    setCapacity('90');
+    setCapacity('100');
     setModalOpen(true);
   };
 
@@ -355,6 +359,9 @@ export const LinesManagementView: React.FC = () => {
               className="input-field"
               required
             >
+              <option value="" disabled>
+                {db.zones.length === 0 ? 'Create a Zone first…' : 'Select a Zone…'}
+              </option>
               {db.zones.map((z) => (
                 <option key={z.id} value={z.id}>
                   {z.zoneCode} — {z.name}
@@ -464,8 +471,8 @@ export const ShiftsConfigView: React.FC = () => {
 
   const openCreate = () => {
     setEditing(null);
-    setShiftCode(`SH-${db.shifts.length + 1}`);
-    setName('Night Shift');
+    setShiftCode(`STD-${String(db.shifts.length + 1).padStart(2, '0')}`);
+    setName('Custom Schedule');
     setStartTime('08:30');
     setEndTime('17:00');
     setBreakLabel('Lunch Break');
@@ -684,36 +691,40 @@ export const TargetConfigView: React.FC = () => {
   const [mode, setMode] = useState<AllocationMode>('WHOLE_BALANCED');
   const [notes, setNotes] = useState('');
 
-  if (!currentUser) return null;
-
   const shift = db.shifts.find((s) => s.id === selectedShiftId) || db.shifts[0];
+  const baseSlots = shift?.hourSlots || [];
+  const shiftEndTime = shift?.endTime || '17:00';
   const activeLineId = db.productionLines.some((l) => l.id === lineId)
     ? lineId
     : db.productionLines[0]?.id || '';
-  const existingTarget = db.dailyTargets.find(
-    (dt) => dt.productionDate === selectedDate && dt.lineId === activeLineId && dt.shiftId === shift.id,
-  );
+  const existingTarget = shift
+    ? db.dailyTargets.find(
+        (dt) => dt.productionDate === selectedDate && dt.lineId === activeLineId && dt.shiftId === shift.id,
+      )
+    : undefined;
 
   const regularPreview = useMemo(
-    () => calculateHourlyTargets(Number(dailyTarget) || 0, shift.hourSlots, mode),
-    [dailyTarget, shift.hourSlots, mode],
+    () => calculateHourlyTargets(Number(dailyTarget) || 0, baseSlots, mode),
+    [dailyTarget, baseSlots, mode],
   );
   const otHoursNum = Math.max(0, Math.min(8, Math.floor(Number(otHours) || 0)));
   const otTargetNum = otHoursNum > 0 ? Math.max(0, Number(otTarget) || 0) : 0;
   const otPreview = useMemo(() => {
     if (otHoursNum <= 0) return [];
     const regularCumEnd = regularPreview[regularPreview.length - 1]?.cumulativeTarget ?? 0;
-    const slots = buildOvertimeSlots(shift.endTime, shift.hourSlots.length, otHoursNum);
+    const slots = buildOvertimeSlots(shiftEndTime, baseSlots.length, otHoursNum);
     return calculateHourlyTargets(otTargetNum, slots, mode).map((s) => ({
       ...s,
       cumulativeTarget: round3(regularCumEnd + s.cumulativeTarget),
       isOvertime: true,
     }));
-  }, [otHoursNum, otTargetNum, mode, shift.endTime, shift.hourSlots.length, regularPreview]);
+  }, [otHoursNum, otTargetNum, mode, shiftEndTime, baseSlots.length, regularPreview]);
 
   const preview = useMemo(() => [...regularPreview, ...otPreview], [regularPreview, otPreview]);
-  const rawRate = shift.hourSlots.length > 0 ? (Number(dailyTarget) || 0) / shift.hourSlots.length : 0;
+  const rawRate = baseSlots.length > 0 ? (Number(dailyTarget) || 0) / baseSlots.length : 0;
   const totalDistributed = round3(preview.reduce((s, h) => s + h.targetQty, 0));
+
+  if (!currentUser || !shift) return null;
 
   if (db.productionLines.length === 0) {
     return (

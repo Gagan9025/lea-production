@@ -12,16 +12,20 @@ import { formatPercent, round2 } from '@/lib/calculations';
 
 const SuperiorPerformanceView: React.FC = () => {
   const { db, currentUser } = useApp();
-  if (!currentUser) return null;
 
   const lineIds = useMemo(
-    () => new Set(getAccessibleLines(currentUser, db).map((l) => l.id)),
+    () => new Set(currentUser ? getAccessibleLines(currentUser, db).map((l) => l.id) : []),
     [currentUser, db],
   );
 
   const rows = useMemo(() => {
     return db.users
-      .filter((u) => u.roleCode === 'SUPERIOR')
+      .filter(
+        (u) =>
+          u.roleCode === 'SUPERIOR' &&
+          (currentUser?.roleCode === 'ADMIN' ||
+            u.assignedLineIds.some((lid) => lineIds.has(lid))),
+      )
       .map((u) => {
         const subs = db.hourlyProduction.filter(
           (hp) => hp.lineSuperiorId === u.id && lineIds.has(hp.lineId),
@@ -46,7 +50,9 @@ const SuperiorPerformanceView: React.FC = () => {
           approvalRate,
         };
       });
-  }, [db, lineIds]);
+  }, [db, lineIds, currentUser?.roleCode]);
+
+  if (!currentUser) return null;
 
   return (
     <div className="space-y-5">

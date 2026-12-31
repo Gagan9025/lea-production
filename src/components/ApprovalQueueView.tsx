@@ -40,9 +40,10 @@ export const ApprovalQueueView: React.FC = () => {
   const [overrideRemarks, setOverrideRemarks] = useState('');
   const [overrideChangeReason, setOverrideChangeReason] = useState('');
 
-  if (!currentUser) return null;
-
-  const lines = useMemo(() => getAccessibleLines(currentUser, db), [currentUser, db]);
+  const lines = useMemo(
+    () => (currentUser ? getAccessibleLines(currentUser, db) : []),
+    [currentUser, db],
+  );
   const lineIds = useMemo(() => new Set(lines.map((l) => l.id)), [lines]);
 
   const queueRecords = useMemo(() => {
@@ -79,6 +80,8 @@ export const ApprovalQueueView: React.FC = () => {
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
       .slice(0, 120);
   }, [db, lineIds, lineFilter, statusFilter, search]);
+
+  if (!currentUser) return null;
 
   const handleOpenReview = (rec: HourlyProduction, dec: 'APPROVE' | 'REJECT') => {
     setReviewRecord(rec);

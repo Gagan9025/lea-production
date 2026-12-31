@@ -12,12 +12,16 @@ export const HourlyBoardView: React.FC<{ initialLineId?: string }> = ({ initialL
   );
   const [lineId, setLineId] = useState(initialLineId || lines[0]?.id || '');
 
-  if (!currentUser) return null;
   const activeLineId = lines.some((l) => l.id === lineId) ? lineId : lines[0]?.id || '';
   const slots = useMemo(
-    () => (activeLineId ? getHourlySlots(currentUser, selectedDate, activeLineId, selectedShiftId) : []),
+    () =>
+      currentUser && activeLineId
+        ? getHourlySlots(currentUser, selectedDate, activeLineId, selectedShiftId)
+        : [],
     [currentUser, selectedDate, activeLineId, selectedShiftId, db],
   );
+
+  if (!currentUser) return null;
 
   const dailyTarget = slots.reduce((s, r) => s + r.targetQty, 0);
   const approvedTotal = slots.filter((r) => r.status === 'APPROVED').reduce((s, r) => s + (r.actualQty || 0), 0);
