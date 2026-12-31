@@ -1,6 +1,6 @@
 // Hardened Service Worker for ABLB Hourly Production PWA
 // Prevents "Can't connect to the site" on slow/offline mobile networks and speeds up repeat opens.
-const CACHE_NAME = 'ablb-prod-shell-v5';
+const CACHE_NAME = 'ablb-prod-shell-v6';
 const CORE_ASSETS = [
   '/',
   '/manifest.webmanifest',

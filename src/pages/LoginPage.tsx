@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -62,12 +62,13 @@ function getUserScopeLabel(
 
 export const LoginPage: React.FC = () => {
   const { db, login, pushToast, syncState } = useApp();
-  const [identifier, setIdentifier] = useState('ADM-001');
-  const [password, setPassword] = useState('Password@123');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [filterTab, setFilterTab] = useState<FilterTab>('ALL');
   const [directoryOpen, setDirectoryOpen] = useState(true);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   const zoneMap = useMemo(
     () => new Map(db.zones.map((z) => [z.id, z.zoneCode])),
@@ -109,6 +110,20 @@ export const LoginPage: React.FC = () => {
     setError('');
     try {
       const user = login(identifier, password);
+      // Hint browser password manager (Chrome/Edge) to offer saving ID + password for autofill suggestions
+      try {
+        const win = window as any;
+        if (win.PasswordCredential && navigator.credentials?.store) {
+          const cred = new win.PasswordCredential({
+            id: user.userCode,
+            password,
+            name: user.fullName,
+          });
+          void navigator.credentials.store(cred).catch(() => {});
+        }
+      } catch {
+        // Ignore on browsers without Credential Management API
+      }
       pushToast({
         type: 'success',
         title: `Welcome back, ${user.fullName}`,
@@ -119,21 +134,14 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const quickLogin = (user: User) => {
-    const pwd = user.password || 'Password@123';
+  // Only fill the User ID — NEVER auto-login or auto-fill the password
+  const selectUserId = (user: User) => {
     setIdentifier(user.userCode);
-    setPassword(pwd);
+    setPassword('');
     setError('');
-    try {
-      const signed = login(user.userCode, pwd);
-      pushToast({
-        type: 'success',
-        title: `Signed in as ${signed.fullName}`,
-        description: `${signed.userCode} • ${signed.accessLevel === 'VIEW_ONLY' ? 'View Only' : 'View & Edit'}`,
-      });
-    } catch (err: any) {
-      setError(err.message);
-    }
+    window.requestAnimationFrame(() => {
+      passwordInputRef.current?.focus();
+    });
   };
 
   const getRoleStyle = (user: User) => {
@@ -298,7 +306,7 @@ export const LoginPage: React.FC = () => {
             </div>
 
             <div className="p-6">
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} autoComplete="on" className="space-y-4">
                 {error && (
                   <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs font-semibold text-rose-700">
                     <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -315,13 +323,17 @@ export const LoginPage: React.FC = () => {
                       <UserIcon className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         id="login-id"
+                        name="username"
                         type="text"
                         required
                         autoComplete="username"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
                         className="input-field pl-9 min-h-[44px] font-medium"
-                        placeholder="e.g. ADM-001"
+                        placeholder="Enter User ID or Email"
                       />
                     </div>
                   </div>
@@ -333,7 +345,9 @@ export const LoginPage: React.FC = () => {
                     <div className="relative">
                       <Lock className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
+                        ref={passwordInputRef}
                         id="login-password"
+                        name="password"
                         type={showPassword ? 'text' : 'password'}
                         required
                         autoComplete="current-password"
@@ -381,8 +395,8 @@ export const LoginPage: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="hidden sm:inline font-mono text-[10px] font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded text-slate-600">
-                    Password@123
+                  <span className="hidden sm:inline text-[10px] font-medium text-slate-500">
+                    Tap to select ID only
                   </span>
                   {directoryOpen ? (
                     <ChevronUp className="h-4 w-4 text-slate-500" />
@@ -429,10 +443,13 @@ export const LoginPage: React.FC = () => {
                         <button
                           key={user.id}
                           type="button"
-                          onClick={() => quickLogin(user)}
+                          onClick={() => selectUserId(user)}
+                          title={`Fill User ID ${user.userCode} (password required)`}
                           className={cn(
                             'w-full text-left rounded-xl border p-2.5 transition-all flex items-center justify-between gap-2 active:scale-[0.99] shadow-sm',
-                            style.tone,
+                            identifier.trim().toLowerCase() === user.userCode.toLowerCase()
+                              ? 'ring-2 ring-navy-700/40 border-navy-700 bg-navy-50/60'
+                              : style.tone,
                           )}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
