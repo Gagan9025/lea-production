@@ -35,6 +35,7 @@ export class ErrorBoundary extends React.Component<
     try {
       sessionStorage.clear();
       localStorage.removeItem('prodtrack_industrial_db_v8');
+      localStorage.removeItem('prodtrack_industrial_db_v9');
       if ('caches' in window) {
         const keys = await caches.keys();
         await Promise.all(keys.map((k) => caches.delete(k)));

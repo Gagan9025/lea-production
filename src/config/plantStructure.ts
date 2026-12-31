@@ -7,7 +7,7 @@
  *   - Zone 3: Lines 11–15 (5 lines)
  *
  * Total = 15 lines. If one line number should be skipped/removed to make 14,
- * simply delete that line entry below and click "Reset Demo" in the Admin bar.
+ * Note: The app starts clean with no demo data so Admin adds zones, lines, and accounts manually.
  */
 
 export interface PlantZoneConfig {

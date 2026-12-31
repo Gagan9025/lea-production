@@ -14,7 +14,7 @@ import type {
   User,
   Zone,
 } from '@/types/domain';
-import { buildEmptyDatabase, buildSeedDatabase } from './seedData';
+import { buildEmptyDatabase } from './seedData';
 import {
   buildOvertimeSlots,
   calculateHourlyTargets,
@@ -50,7 +50,7 @@ const SYNC_COLLECTION_MAP: Array<[keyof DatabaseState, string]> = [
   ['notifications', 'notifications'],
 ];
 
-const STORAGE_KEY = 'prodtrack_industrial_db_v8';
+const STORAGE_KEY = 'prodtrack_industrial_db_v9';
 const SESSION_KEY = 'prodtrack_industrial_session_v1';
 const CHANNEL_NAME = 'prodtrack_industrial_realtime_v1';
 
@@ -121,9 +121,9 @@ function loadState(): DatabaseState {
   } catch {
     // Fallback to seed on malformed storage
   }
-  const seeded = buildSeedDatabase();
-  saveState(seeded, { type: 'db.seeded' }, { skipRemoteSync: true });
-  return seeded;
+  const empty = buildEmptyDatabase();
+  saveState(empty, { type: 'db.initialized' }, { skipRemoteSync: true });
+  return empty;
 }
 
 function computeFirestoreDiffOps(prev: DatabaseState | null, next: DatabaseState): BatchWriteOp[] {
@@ -333,22 +333,12 @@ export function getDbSnapshot(): DatabaseState {
   return loadState();
 }
 
-export function resetDemoDatabase(): void {
+export function clearOperationalDatabase(): void {
   const empty = buildEmptyDatabase();
   saveState(empty, { type: 'db.reset' }, { skipRemoteSync: true });
   if (firebaseEnabled) {
     void clearAndSeedFirestore(empty).catch((err) => {
       console.warn('[Firestore clear error]', err);
-    });
-  }
-}
-
-export function loadDemoDatabase(): void {
-  const seeded = buildSeedDatabase();
-  saveState(seeded, { type: 'db.demoLoaded' }, { skipRemoteSync: true });
-  if (firebaseEnabled) {
-    void clearAndSeedFirestore(seeded).catch((err) => {
-      console.warn('[Firestore demo seed error]', err);
     });
   }
 }
