@@ -14,7 +14,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  RotateCcw,
   ShieldCheck,
   Target,
   Users,
@@ -23,13 +22,12 @@ import {
 import { useApp } from '@/context/AppContext';
 import {
   changePassword,
-  clearOperationalDatabase,
   markAllNotificationsRead,
   markNotificationRead,
 } from '@/services/dataService';
 import { formatDateTime } from '@/lib/calculations';
 import { cn, ROLE_LABELS } from '@/lib/utils';
-import { ConfirmDialog, Modal } from './ui';
+import { Modal } from './ui';
 
 export interface NavItem {
   id: string;
@@ -82,7 +80,6 @@ export const AppShell: React.FC<{
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [pwdModalOpen, setPwdModalOpen] = useState(false);
-  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
 
   const [currPwd, setCurrPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
@@ -195,23 +192,6 @@ export const AppShell: React.FC<{
           );
         })}
       </nav>
-
-      {/* Mobile Admin Database Actions */}
-      {currentUser.roleCode === 'ADMIN' && (
-        <div className="sm:hidden px-4 pb-2 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              setResetConfirmOpen(true);
-            }}
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/20"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Clear DB
-          </button>
-        </div>
-      )}
 
       {/* Live Firebase Firestore status badge */}
       <div className="px-4 py-2">
@@ -344,20 +324,6 @@ export const AppShell: React.FC<{
                 <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
                   8:30 AM – 5:00 PM
                 </span>
-              </div>
-            )}
-
-            {currentUser.roleCode === 'ADMIN' && (
-              <div className="hidden sm:flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setResetConfirmOpen(true)}
-                  title="Clear all operational data for fresh manual entry"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-navy-900"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Clear DB
-                </button>
               </div>
             )}
 
@@ -618,26 +584,6 @@ export const AppShell: React.FC<{
           </div>
         </form>
       </Modal>
-
-      {/* Clear Database Confirm */}
-      <ConfirmDialog
-        open={resetConfirmOpen}
-        onClose={() => setResetConfirmOpen(false)}
-        onConfirm={() => {
-          triggerLoader('sync', 'CLEARING DATABASE FOR MANUAL ENTRY', 800);
-          clearOperationalDatabase();
-          refresh();
-          pushToast({
-            type: 'success',
-            title: 'Database cleared',
-            description: 'All zones, lines, users, targets, and production records emptied for manual entry.',
-          });
-        }}
-        title="Clear All Operational Data?"
-        description="This permanently empties all zones, production lines, supervisors, zone in-charges, targets, and production records so you can enter fresh real data. Only Main Admin (ADM-001), Working Hours (8:30 AM – 5:00 PM), and the 8 standard drop reasons are kept."
-        confirmLabel="Clear Database"
-        tone="danger"
-      />
     </div>
   );
 };

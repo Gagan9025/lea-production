@@ -30,6 +30,7 @@ export interface BatchWriteOp {
   collectionName: string;
   id: string;
   data: Record<string, any>;
+  delete?: boolean;
 }
 
 const COLLECTION_TO_KEY = {
@@ -96,7 +97,12 @@ export async function commitBatchOps(ops: BatchWriteOp[], force = false): Promis
     const slice = ops.slice(i, i + MAX_BATCH_OPS);
     const batch = writeBatch(fdb);
     for (const op of slice) {
-      batch.set(doc(fdb, op.collectionName, op.id), stripUndefined(op.data), { merge: true });
+      const ref = doc(fdb, op.collectionName, op.id);
+      if (op.delete) {
+        batch.delete(ref);
+      } else {
+        batch.set(ref, stripUndefined(op.data), { merge: true });
+      }
     }
     await batch.commit();
   }

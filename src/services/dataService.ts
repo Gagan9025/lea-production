@@ -26,7 +26,6 @@ import {
 } from '@/lib/calculations';
 import { firebaseEnabled } from '@/lib/firebase';
 import {
-  clearAndSeedFirestore,
   commitBatchOps,
   isFirestoreReady,
   startFirestoreSync,
@@ -126,19 +125,36 @@ function loadState(): DatabaseState {
   return empty;
 }
 
+// Propagate deletions strictly for replaceable schedule/target slots (never delete users/lines/history accidentally)
+const DELETABLE_SYNC_COLLECTIONS = new Set<string>([
+  'hourly_targets',
+  'daily_targets',
+  'notifications',
+]);
+
 function computeFirestoreDiffOps(prev: DatabaseState | null, next: DatabaseState): BatchWriteOp[] {
   const ops: BatchWriteOp[] = [];
   for (const [stateKey, colName] of SYNC_COLLECTION_MAP) {
     const prevList = ((prev?.[stateKey] as Array<{ id: string }>) || []);
     const nextList = ((next[stateKey] as Array<{ id: string }>) || []);
     const prevMap = new Map<string, string>();
+    const nextIds = new Set<string>();
     for (const item of prevList) {
       prevMap.set(item.id, JSON.stringify(item));
     }
     for (const item of nextList) {
+      nextIds.add(item.id);
       const nextJson = JSON.stringify(item);
       if (prevMap.get(item.id) !== nextJson) {
         ops.push({ collectionName: colName, id: item.id, data: item });
+      }
+    }
+    // Propagate deletions (e.g., removed OT slots) so ALL logged-in devices stay identical
+    if (prev && DELETABLE_SYNC_COLLECTIONS.has(colName)) {
+      for (const item of prevList) {
+        if (!nextIds.has(item.id)) {
+          ops.push({ collectionName: colName, id: item.id, data: {}, delete: true });
+        }
       }
     }
   }
@@ -331,16 +347,6 @@ export function subscribeRealtime(fn: Listener): () => void {
 
 export function getDbSnapshot(): DatabaseState {
   return loadState();
-}
-
-export function clearOperationalDatabase(): void {
-  const empty = buildEmptyDatabase();
-  saveState(empty, { type: 'db.reset' }, { skipRemoteSync: true });
-  if (firebaseEnabled) {
-    void clearAndSeedFirestore(empty).catch((err) => {
-      console.warn('[Firestore clear error]', err);
-    });
-  }
 }
 
 // =========================================================================
