@@ -5,6 +5,7 @@ import { ZoneHourlyTotalMatrix } from '@/components/ZoneHourlyTotalMatrix';
 import { HourlyBoardView } from '@/components/HourlyBoardView';
 import { ApprovalQueueView } from '@/components/ApprovalQueueView';
 import { ReportsView } from '@/components/ReportsView';
+import { ManagementReviewView } from '@/components/ManagementReviewView';
 import { SectionHeader } from '@/components/ui';
 import { useApp } from '@/context/AppContext';
 import { getAccessibleLines } from '@/services/dataService';
@@ -119,6 +120,8 @@ export const InChargeDashboard: React.FC = () => {
 
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Zone Totals & Overview', icon: NavIcons.Dashboard },
+    { id: 'pm_review', label: 'PM Review', icon: NavIcons.Analytics },
+    { id: 'fm_review', label: 'FM Review', icon: NavIcons.Reports },
     { id: 'approvals', label: 'Approval Queue', icon: NavIcons.Approvals, badge: pendingApprovalCount },
     { id: 'hourly', label: 'Hourly Line Details', icon: NavIcons.Live },
     { id: 'performance', label: 'Supervisor Performance', icon: NavIcons.Analytics },
@@ -129,6 +132,14 @@ export const InChargeDashboard: React.FC = () => {
     overview: {
       title: `Zone In-charge Dashboard (${zoneTitle})`,
       subtitle: `${currentUser?.fullName || ''} (${currentUser?.userCode || ''}) — combined hourly totals across your zone lines`,
+    },
+    pm_review: {
+      title: `PM Review (${zoneTitle})`,
+      subtitle: 'Production Manager daily target, hourly actual & highlighted drop sheet',
+    },
+    fm_review: {
+      title: `FM Review (${zoneTitle})`,
+      subtitle: 'Factory Manager zone scorecard, top drop reasons & critical drops',
     },
     approvals: { title: 'Submission Approval Queue', subtitle: 'Review shortage reasons, approve & lock, or reject with remarks', controls: false },
     hourly: { title: 'Hourly Production Table', subtitle: 'Inspect line-by-line cumulative output & variance details' },
@@ -164,6 +175,8 @@ export const InChargeDashboard: React.FC = () => {
           />
         </div>
       )}
+      {activeTab === 'pm_review' && <ManagementReviewView mode="PM" />}
+      {activeTab === 'fm_review' && <ManagementReviewView mode="FM" />}
       {activeTab === 'approvals' && <ApprovalQueueView />}
       {activeTab === 'hourly' && <HourlyBoardView initialLineId={drillLineId} />}
       {activeTab === 'performance' && <SuperiorPerformanceView />}

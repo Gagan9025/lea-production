@@ -12,6 +12,7 @@ import { HourlyBoardView } from '@/components/HourlyBoardView';
 import { ApprovalQueueView } from '@/components/ApprovalQueueView';
 import { ReportsView } from '@/components/ReportsView';
 import { AuditLogsView } from '@/components/AuditLogsView';
+import { ManagementReviewView } from '@/components/ManagementReviewView';
 import { useApp } from '@/context/AppContext';
 
 export const AdminDashboard: React.FC = () => {
@@ -21,6 +22,8 @@ export const AdminDashboard: React.FC = () => {
 
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Executive Overview', icon: NavIcons.Dashboard },
+    { id: 'pm_review', label: 'PM Review', icon: NavIcons.Analytics },
+    { id: 'fm_review', label: 'FM Review', icon: NavIcons.Reports },
     { id: 'hourly', label: 'Hourly Monitoring', icon: NavIcons.Live },
     { id: 'approvals', label: 'Approvals & Overrides', icon: NavIcons.Approvals, badge: pendingApprovalCount },
     { id: 'targets', label: 'Daily / Hourly Targets', icon: NavIcons.Targets },
@@ -33,6 +36,8 @@ export const AdminDashboard: React.FC = () => {
 
   const meta: Record<string, { title: string; subtitle: string; controls?: boolean }> = {
     overview: { title: 'Admin Executive Dashboard', subtitle: 'Live plant-wide target achievement, approvals & shortage monitoring' },
+    pm_review: { title: 'PM Review', subtitle: 'Production Manager daily target, hourly actual & highlighted drop sheet' },
+    fm_review: { title: 'FM Review', subtitle: 'Factory Manager zone scorecards, top drop reasons & critical drops' },
     hourly: { title: 'Hourly Production Monitor', subtitle: 'Detailed target vs actual schedule across all production lines' },
     approvals: { title: 'Approvals & Authorized Overrides', subtitle: 'Monitor queue and apply audited corrections when required', controls: false },
     targets: { title: 'Target Calculation Engine', subtitle: 'Balanced whole-unit and decimal hourly target distribution' },
@@ -71,6 +76,8 @@ export const AdminDashboard: React.FC = () => {
           />
         </div>
       )}
+      {activeTab === 'pm_review' && <ManagementReviewView mode="PM" />}
+      {activeTab === 'fm_review' && <ManagementReviewView mode="FM" />}
       {activeTab === 'hourly' && <HourlyBoardView initialLineId={drillLineId} />}
       {activeTab === 'approvals' && <ApprovalQueueView />}
       {activeTab === 'targets' && <TargetConfigView />}
