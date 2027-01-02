@@ -10,7 +10,6 @@ import {
   Factory,
   FileSpreadsheet,
   History,
-  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -21,13 +20,11 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import {
-  changePassword,
   markAllNotificationsRead,
   markNotificationRead,
 } from '@/services/dataService';
 import { formatDateTime } from '@/lib/calculations';
 import { cn, ROLE_LABELS } from '@/lib/utils';
-import { Modal } from './ui';
 
 export interface NavItem {
   id: string;
@@ -79,11 +76,6 @@ export const AppShell: React.FC<{
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [pwdModalOpen, setPwdModalOpen] = useState(false);
-
-  const [currPwd, setCurrPwd] = useState('');
-  const [newPwd, setNewPwd] = useState('');
-  const [confirmPwd, setConfirmPwd] = useState('');
 
   const myNotifications = useMemo(() => {
     if (!currentUser) return [];
@@ -91,25 +83,6 @@ export const AppShell: React.FC<{
   }, [db.notifications, currentUser]);
 
   if (!currentUser) return null;
-
-  const handlePasswordChange = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newPwd !== confirmPwd) {
-      pushToast({ type: 'error', title: 'Passwords do not match' });
-      return;
-    }
-    try {
-      changePassword(currentUser.id, currPwd, newPwd);
-      setCurrPwd('');
-      setNewPwd('');
-      setConfirmPwd('');
-      setPwdModalOpen(false);
-      refresh();
-      pushToast({ type: 'success', title: 'Password updated successfully' });
-    } catch (err: any) {
-      pushToast({ type: 'error', title: 'Password update failed', description: err.message });
-    }
-  };
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-navy-900 text-white">
@@ -246,18 +219,10 @@ export const AppShell: React.FC<{
           <div className="mt-2.5 flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setPwdModalOpen(true)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/20 transition-colors"
-            >
-              <KeyRound className="h-3 w-3" />
-              Password
-            </button>
-            <button
-              type="button"
               onClick={logout}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-500/20 px-2.5 py-1.5 text-[11px] font-medium text-rose-200 hover:bg-rose-500/35 transition-colors"
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-500/20 px-2.5 py-2 text-[11px] font-medium text-rose-200 hover:bg-rose-500/35 transition-colors"
             >
-              <LogOut className="h-3 w-3" />
+              <LogOut className="h-3.5 w-3.5" />
               Sign Out
             </button>
           </div>
@@ -463,22 +428,6 @@ export const AppShell: React.FC<{
           </div>
         )}
 
-        {/* Temporary Password Banner */}
-        {currentUser.mustChangePassword && (
-          <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
-            <p className="text-xs font-medium text-amber-900">
-              You are signed in with a temporary password. Please update your password for account security.
-            </p>
-            <button
-              type="button"
-              onClick={() => setPwdModalOpen(true)}
-              className="text-xs font-bold text-amber-900 underline shrink-0"
-            >
-              Change Password
-            </button>
-          </div>
-        )}
-
         {/* Scrollable Workspace Body */}
         <main className="flex-1 overflow-y-auto p-3.5 sm:p-5 lg:p-6 pb-20 lg:pb-6">
           <div className="mx-auto max-w-[1600px]">{children}</div>
@@ -527,63 +476,6 @@ export const AppShell: React.FC<{
           )}
         </nav>
       </div>
-
-      {/* Change Password Modal */}
-      <Modal
-        open={pwdModalOpen}
-        onClose={() => setPwdModalOpen(false)}
-        title="Change Account Password"
-        subtitle={`Signed in as ${currentUser.userCode} (${currentUser.fullName})`}
-        size="sm"
-        footer={
-          <>
-            <button type="button" className="btn-secondary" onClick={() => setPwdModalOpen(false)}>
-              Cancel
-            </button>
-            <button type="submit" form="change-pwd-form" className="btn-primary">
-              Update Password
-            </button>
-          </>
-        }
-      >
-        <form id="change-pwd-form" onSubmit={handlePasswordChange} className="space-y-4">
-          <div>
-            <label className="label-text">Current Password</label>
-            <input
-              type="password"
-              required
-              value={currPwd}
-              onChange={(e) => setCurrPwd(e.target.value)}
-              className="input-field"
-              placeholder="Enter current password"
-            />
-          </div>
-          <div>
-            <label className="label-text">New Password (min 8 characters)</label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={newPwd}
-              onChange={(e) => setNewPwd(e.target.value)}
-              className="input-field"
-              placeholder="Enter strong new password"
-            />
-          </div>
-          <div>
-            <label className="label-text">Confirm New Password</label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={confirmPwd}
-              onChange={(e) => setConfirmPwd(e.target.value)}
-              className="input-field"
-              placeholder="Re-enter new password"
-            />
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 };

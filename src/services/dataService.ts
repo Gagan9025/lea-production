@@ -381,7 +381,7 @@ export function getCurrentSessionUser(): User | null {
   }
 }
 
-export function signIn(identifier: string, password: string): User {
+export function signIn(identifier: string, _password = ''): User {
   const db = cloneState();
   const normalized = identifier.trim().toLowerCase();
   const user = db.users.find(
@@ -391,17 +391,12 @@ export function signIn(identifier: string, password: string): User {
   if (!user) {
     appendAudit(db, null, 'LOGIN_FAILED', 'AUTH', identifier.trim(), null, 'Unknown user ID or email.');
     saveState(db, { type: 'audit.updated' });
-    throw new Error('Invalid User ID / Email or password.');
+    throw new Error('User ID or Email not found.');
   }
   if (!user.isActive) {
     appendAudit(db, user, 'LOGIN_BLOCKED', 'AUTH', user.userCode, null, 'Attempted sign-in on deactivated account.');
     saveState(db, { type: 'audit.updated' });
     throw new Error('This account is deactivated. Contact Main Admin.');
-  }
-  if (user.password !== password) {
-    appendAudit(db, user, 'LOGIN_FAILED', 'AUTH', user.userCode, null, 'Incorrect password provided.');
-    saveState(db, { type: 'audit.updated' });
-    throw new Error('Invalid User ID / Email or password.');
   }
 
   user.lastLoginAt = new Date().toISOString();

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -6,7 +6,6 @@ import {
   ChevronUp,
   ClipboardCheck,
   Eye,
-  EyeOff,
   Lock,
   ShieldCheck,
   User as UserIcon,
@@ -63,12 +62,9 @@ function getUserScopeLabel(
 export const LoginPage: React.FC = () => {
   const { db, login, pushToast, syncState } = useApp();
   const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [filterTab, setFilterTab] = useState<FilterTab>('ALL');
   const [directoryOpen, setDirectoryOpen] = useState(true);
-  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   const zoneMap = useMemo(
     () => new Map(db.zones.map((z) => [z.id, z.zoneCode])),
@@ -109,39 +105,21 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setError('');
     try {
-      const user = login(identifier, password);
-      // Hint browser password manager (Chrome/Edge) to offer saving ID + password for autofill suggestions
-      try {
-        const win = window as any;
-        if (win.PasswordCredential && navigator.credentials?.store) {
-          const cred = new win.PasswordCredential({
-            id: user.userCode,
-            password,
-            name: user.fullName,
-          });
-          void navigator.credentials.store(cred).catch(() => {});
-        }
-      } catch {
-        // Ignore on browsers without Credential Management API
-      }
+      const user = login(identifier);
       pushToast({
         type: 'success',
-        title: `Welcome back, ${user.fullName}`,
+        title: `Welcome, ${user.fullName}`,
         description: `Signed in with ${user.roleCode} workspace access.`,
       });
     } catch (err: any) {
-      setError(err.message || 'Sign-in failed.');
+      setError(err.message || 'Login failed.');
     }
   };
 
-  // Only fill the User ID — NEVER auto-login or auto-fill the password
+  // Fill the User ID only — press Login button to sign in
   const selectUserId = (user: User) => {
     setIdentifier(user.userCode);
-    setPassword('');
     setError('');
-    window.requestAnimationFrame(() => {
-      passwordInputRef.current?.focus();
-    });
   };
 
   const getRoleStyle = (user: User) => {
@@ -314,57 +292,26 @@ export const LoginPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="label-text" htmlFor="login-id">
-                      User ID or Email
-                    </label>
-                    <div className="relative">
-                      <UserIcon className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        id="login-id"
-                        name="username"
-                        type="text"
-                        required
-                        autoComplete="username"
-                        autoCapitalize="none"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        value={identifier}
-                        onChange={(e) => setIdentifier(e.target.value)}
-                        className="input-field pl-9 min-h-[44px] font-medium"
-                        placeholder="Enter User ID or Email"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="label-text" htmlFor="login-password">
-                      Password
-                    </label>
-                    <div className="relative">
-                      <Lock className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        ref={passwordInputRef}
-                        id="login-password"
-                        name="password"
-                        type={showPassword ? 'text' : 'password'}
-                        required
-                        autoComplete="current-password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="input-field pl-9 pr-10 min-h-[44px] font-medium"
-                        placeholder="Enter password"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-navy-900"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      >
-                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
+                <div>
+                  <label className="label-text" htmlFor="login-id">
+                    User ID or Email
+                  </label>
+                  <div className="relative">
+                    <UserIcon className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="login-id"
+                      name="username"
+                      type="text"
+                      required
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      className="input-field pl-9 min-h-[46px] font-semibold"
+                      placeholder="Select or enter User ID (e.g. ADM-001, ZIC-001, LS-001)"
+                    />
                   </div>
                 </div>
 
@@ -372,7 +319,7 @@ export const LoginPage: React.FC = () => {
                   type="submit"
                   className="btn-primary w-full min-h-[46px] text-sm font-semibold tracking-wide rounded-xl shadow-sm"
                 >
-                  Sign In to Dashboard
+                  Login
                   <ArrowRight className="h-4 w-4" />
                 </button>
                 <InstallAppButton className="w-full" />
@@ -444,7 +391,7 @@ export const LoginPage: React.FC = () => {
                           key={user.id}
                           type="button"
                           onClick={() => selectUserId(user)}
-                          title={`Fill User ID ${user.userCode} (password required)`}
+                          title={`Select User ID ${user.userCode}`}
                           className={cn(
                             'w-full text-left rounded-xl border p-2.5 transition-all flex items-center justify-between gap-2 active:scale-[0.99] shadow-sm',
                             identifier.trim().toLowerCase() === user.userCode.toLowerCase()

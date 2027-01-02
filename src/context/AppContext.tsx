@@ -36,7 +36,7 @@ interface AppContextValue {
   toasts: ToastMessage[];
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
-  login: (identifier: string, password: string) => User;
+  login: (identifier: string, password?: string) => User;
   logout: () => void;
   refresh: () => void;
   unreadNotificationCount: number;
@@ -214,7 +214,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [refresh, pushToast]);
 
   const login = useCallback(
-    (identifier: string, password: string) => {
+    (identifier: string, password = '') => {
       const user = dsSignIn(identifier, password);
       triggerLoader('login', `SIGNING IN AS ${user.userCode}`, 620);
       setCurrentUser(user);

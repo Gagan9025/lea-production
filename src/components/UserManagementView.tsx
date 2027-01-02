@@ -1,8 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Check,
-  Copy,
-  KeyRound,
   Plus,
   Power,
   Search,
@@ -11,7 +8,6 @@ import {
 import { useApp } from '@/context/AppContext';
 import {
   createUser,
-  resetUserPassword,
   toggleUserActive,
   updateUser,
 } from '@/services/dataService';
@@ -36,10 +32,6 @@ export const UserManagementView: React.FC = () => {
   const [canApprove, setCanApprove] = useState(false);
   const [assignedLineIds, setAssignedLineIds] = useState<string[]>([]);
   const [assignedZoneIds, setAssignedZoneIds] = useState<string[]>([]);
-
-  // Password display dialog
-  const [tempCreds, setTempCreds] = useState<{ userCode: string; fullName: string; password: string } | null>(null);
-  const [copied, setCopied] = useState(false);
 
   // Deactivate confirmation
   const [toggleTarget, setToggleTarget] = useState<User | null>(null);
@@ -126,8 +118,7 @@ export const UserManagementView: React.FC = () => {
           assignedLineIds,
           assignedZoneIds: roleCode === 'INCHARGE' ? assignedZoneIds : undefined,
         });
-        setTempCreds({ userCode: res.user.userCode, fullName: res.user.fullName, password: res.tempPassword });
-        pushToast({ type: 'success', title: 'Account created', description: `Temporary password generated for ${res.user.userCode}.` });
+        pushToast({ type: 'success', title: 'Account created', description: `${res.user.userCode} is ready to log in.` });
       }
       setModalOpen(false);
       refresh();
@@ -136,23 +127,11 @@ export const UserManagementView: React.FC = () => {
     }
   };
 
-  const handleResetPassword = (u: User) => {
-    try {
-      const res = resetUserPassword(currentUser.id, u.id);
-      setTempCreds({ userCode: u.userCode, fullName: u.fullName, password: res.tempPassword });
-      setCopied(false);
-      refresh();
-      pushToast({ type: 'info', title: 'Password reset', description: `Generated temporary password for ${u.userCode}.` });
-    } catch (err: any) {
-      pushToast({ type: 'error', title: 'Reset failed', description: err.message });
-    }
-  };
-
   return (
     <div className="space-y-5">
       <SectionHeader
         title="User Management & Permissions"
-        subtitle="Create individual Line Superior and Production In-charge accounts, assign lines, enforce View Only vs View & Edit, and issue temporary passwords."
+        subtitle="Create individual Line Supervisor and Zone In-charge accounts, assign lines, and enforce View Only vs View & Edit."
         actions={
           <button type="button" onClick={openCreateModal} className="btn-primary">
             <Plus className="h-4 w-4" />
@@ -292,14 +271,6 @@ export const UserManagementView: React.FC = () => {
                           <UserCog className="h-3.5 w-3.5" />
                           Edit
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleResetPassword(u)}
-                          className="btn-secondary px-2.5 py-1.5 text-xs"
-                          title="Generate temporary password"
-                        >
-                          <KeyRound className="h-3.5 w-3.5" />
-                        </button>
                         {u.id !== currentUser.id && (
                           <button
                             type="button"
@@ -337,7 +308,7 @@ export const UserManagementView: React.FC = () => {
               Cancel
             </button>
             <button type="submit" form="user-form" className="btn-primary">
-              {editingUser ? 'Save Changes' : 'Create & Generate Temp Password'}
+              {editingUser ? 'Save Changes' : 'Create User Account'}
             </button>
           </>
         }
@@ -527,54 +498,6 @@ export const UserManagementView: React.FC = () => {
             </div>
           )}
         </form>
-      </Modal>
-
-      {/* Temp Password Modal */}
-      <Modal
-        open={Boolean(tempCreds)}
-        onClose={() => setTempCreds(null)}
-        title="Temporary Password Generated"
-        subtitle="Share securely with the employee. They will be prompted to change it upon sign-in."
-        size="sm"
-        footer={
-          <button type="button" className="btn-primary" onClick={() => setTempCreds(null)}>
-            Done
-          </button>
-        }
-      >
-        {tempCreds && (
-          <div className="space-y-4">
-            <div className="rounded-xl bg-navy-50 border border-navy-200 p-4 space-y-2">
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-500">Employee</span>
-                <span className="font-semibold text-navy-900">{tempCreds.fullName}</span>
-              </div>
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-500">User ID</span>
-                <span className="font-mono font-bold text-navy-900">{tempCreds.userCode}</span>
-              </div>
-              <div className="pt-2 border-t border-navy-200 flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
-                    Temporary Password
-                  </p>
-                  <p className="font-mono text-base font-bold text-navy-900">{tempCreds.password}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(tempCreds.password);
-                    setCopied(true);
-                  }}
-                  className="btn-secondary px-3 py-1.5 text-xs"
-                >
-                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copied ? 'Copied' : 'Copy'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </Modal>
 
       {/* Activate / Deactivate Confirm */}
