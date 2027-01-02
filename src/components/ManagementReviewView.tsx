@@ -292,9 +292,18 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
       };
     });
 
+    const lineOrderNum = (line: { lineCode: string; name: string }) => {
+      const m = /(\d+)/.exec(line.name) || /(\d+)/.exec(line.lineCode);
+      return m ? Number(m[1]) : 9999;
+    };
+
     const sortedLines = [...lineDetails]
       .filter((ld) => (!onlyDrops ? true : ld.dropCount > 0))
-      .sort((a, b) => b.dropQty - a.dropQty || a.line.name.localeCompare(b.line.name));
+      .sort(
+        (a, b) =>
+          lineOrderNum(a.line) - lineOrderNum(b.line) ||
+          a.line.name.localeCompare(b.line.name),
+      );
 
     const sortedDrops = [...allDrops].sort(
       (a, b) => b.dropQty - a.dropQty || a.hourNo - b.hourNo,
@@ -790,7 +799,7 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
           <div className="flex items-center gap-2">
             <Factory className="h-4 w-4 text-navy-900" />
             <h3 className="text-sm font-bold text-navy-900">
-              {isFM ? 'Line Performance Summary (Drops Highlighted First)' : 'Daily Target vs Hourly Actual — Line-by-Line'}
+              {isFM ? 'Line Performance Summary (Line 1, 2, 3…)' : 'Daily Target vs Hourly Actual — Line-by-Line (1, 2, 3…)'}
             </h3>
           </div>
           <span className="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-full px-2.5 py-0.5">
@@ -800,7 +809,7 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
 
         {/* Mobile Cards */}
         <div className="md:hidden divide-y divide-slate-100">
-          {reviewData.lineDetails.map((ld) => (
+          {reviewData.lineDetails.map((ld, idx) => (
             <div
               key={ld.line.id}
               className={cn(
@@ -811,6 +820,9 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-1.5">
+                    <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-navy-900 px-1 text-[10px] font-bold text-white tabular-nums">
+                      {idx + 1}
+                    </span>
                     <span className="font-mono text-[10px] font-bold bg-slate-100 px-1.5 py-0.5 rounded text-navy-900">
                       {ld.zoneCode}
                     </span>
@@ -883,7 +895,7 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
                   </td>
                 </tr>
               ) : (
-                reviewData.lineDetails.map((ld) => (
+                reviewData.lineDetails.map((ld, idx) => (
                   <tr
                     key={ld.line.id}
                     className={cn(
@@ -898,6 +910,9 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
                       )}
                     >
                       <div className="flex items-center gap-1.5">
+                        <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-navy-900 px-1 text-[10px] font-bold text-white tabular-nums">
+                          {idx + 1}
+                        </span>
                         <span className="font-mono text-[9px] font-bold bg-slate-200/80 px-1.5 py-0.5 rounded text-navy-900">
                           {ld.zoneCode}
                         </span>
