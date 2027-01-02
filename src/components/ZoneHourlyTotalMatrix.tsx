@@ -158,25 +158,35 @@ export const ZoneHourlyTotalMatrix: React.FC<{
         };
       });
 
+      let zoneRunningDrop = 0;
       const hourlyTotals = hourSlots.map((slot, idx) => {
         const target = round3(lineRows.reduce((s, r) => s + (r.cells[idx]?.targetQty ?? 0), 0));
-        const submittedTarget = round3(
-          lineRows.reduce(
-            (s, r) => s + (r.cells[idx]?.countedQty !== null ? r.cells[idx]?.targetQty ?? 0 : 0),
-            0,
-          ),
-        );
         const actual = round3(lineRows.reduce((s, r) => s + (r.cells[idx]?.countedQty ?? 0), 0));
         const hasEntry = lineRows.some((r) => r.cells[idx]?.countedQty !== null);
         const hourDrops = dropItems.filter((d) => d.hourNo === slot.hourNo);
         const totalDropQty = round3(hourDrops.reduce((s, d) => s + d.dropQty, 0));
+
+        // Per-zone understandable carry-forward: dropped pcs from previous hour added directly to next hour
+        const carryIn = zoneRunningDrop;
+        const revisedTarget = round3(target + carryIn);
+        let balance: number | null = null;
+        let carryOut = carryIn;
+        if (hasEntry) {
+          balance = round3(actual - revisedTarget);
+          carryOut = balance < 0 ? round3(Math.abs(balance)) : 0;
+          zoneRunningDrop = carryOut;
+        }
+
         return {
           hourNo: slot.hourNo,
           label: slot.label,
           target,
-          submittedTarget,
+          carryIn,
+          revisedTarget,
           actual,
           hasEntry,
+          balance,
+          carryOut,
           variance: round3(actual - target),
           dropCount: hourDrops.length,
           totalDropQty,
@@ -198,6 +208,7 @@ export const ZoneHourlyTotalMatrix: React.FC<{
         zoneTotalActual,
         zoneVariance,
         zoneAchPct,
+        zoneActiveCarryForward: zoneRunningDrop,
         dropItems: dropItems.sort((a, b) => a.hourNo - b.hourNo || a.lineName.localeCompare(b.lineName)),
         totalZoneDropUnits,
       };
@@ -209,37 +220,39 @@ export const ZoneHourlyTotalMatrix: React.FC<{
     return allZonesMatrix.filter((zm) => zm.zone.id === selectedZoneId);
   }, [allZonesMatrix, selectedZoneId]);
 
-  // Combined Grand Plant Summary across ALL visible zones with automatic hourly drop carry-forward:
-  // Only counts shortfall against lines that have submitted that hour so pending entries never create fake drops.
-  // If Hour 1 drops below target (e.g. Target 264, Actual 240 -> -24), +24 rolls into Hour 2 (Revised 288).
+  // Combined Grand Plant Summary across ALL visible zones:
+  // Sums each zone's exact carry-in & revised target so Zone 1 + Zone 2 + Zone 3 always equals Total!
   const grandSummary = useMemo(() => {
-    let runningDrop = 0;
     const hourlyRollup = hourSlots.map((slot, idx) => {
       const baseTarget = round3(
         allZonesMatrix.reduce((s, zm) => s + (zm.hourlyTotals[idx]?.target ?? 0), 0),
       );
-      const submittedTarget = round3(
-        allZonesMatrix.reduce((s, zm) => s + (zm.hourlyTotals[idx]?.submittedTarget ?? 0), 0),
+      const carryIn = round3(
+        allZonesMatrix.reduce((s, zm) => s + (zm.hourlyTotals[idx]?.carryIn ?? 0), 0),
       );
+      const revisedTarget = round3(baseTarget + carryIn);
       const actual = round3(
         allZonesMatrix.reduce((s, zm) => s + (zm.hourlyTotals[idx]?.actual ?? 0), 0),
       );
       const hasEntry = allZonesMatrix.some((zm) => zm.hourlyTotals[idx]?.hasEntry);
+      const allZonesEntered = allZonesMatrix.every((zm) => zm.hourlyTotals[idx]?.hasEntry);
       const dropCount = allZonesMatrix.reduce(
         (s, zm) => s + (zm.hourlyTotals[idx]?.dropCount ?? 0),
         0,
       );
-      const carryIn = runningDrop;
-      const revisedTarget = round3(baseTarget + carryIn);
+      const carryOut = round3(
+        allZonesMatrix.reduce((s, zm) => s + (zm.hourlyTotals[idx]?.carryOut ?? 0), 0),
+      );
 
-      let balance: number | null = null;
-      let carryOut = carryIn;
-      if (hasEntry) {
-        // Measure net balance vs submittedTarget + carryIn (equals revisedTarget once all lines submit)
-        balance = round3(actual - (submittedTarget + carryIn));
-        carryOut = balance < 0 ? round3(Math.abs(balance)) : 0;
-        runningDrop = carryOut;
-      }
+      // Sum balance strictly over zones that entered this hour (equals actual - revisedTarget when all zones enter)
+      const balance = hasEntry
+        ? round3(
+            allZonesMatrix.reduce(
+              (s, zm) => s + (zm.hourlyTotals[idx]?.balance ?? 0),
+              0,
+            ),
+          )
+        : null;
 
       return {
         hourNo: slot.hourNo,
@@ -250,6 +263,7 @@ export const ZoneHourlyTotalMatrix: React.FC<{
         revisedTarget,
         actual,
         hasEntry,
+        allZonesEntered,
         balance,
         carryOut,
         dropCount,
@@ -262,7 +276,10 @@ export const ZoneHourlyTotalMatrix: React.FC<{
     const overallAchPct = totalBaseTarget > 0 ? round2((totalActual / totalBaseTarget) * 100) : 0;
     const totalDrops = allZonesMatrix.reduce((s, zm) => s + zm.dropItems.length, 0);
     const totalDropUnits = round3(allZonesMatrix.reduce((s, zm) => s + zm.totalZoneDropUnits, 0));
-    const nextPendingHour = hourlyRollup.find((h) => !h.hasEntry && h.baseTarget > 0) || null;
+    const activeCarryForward = round3(
+      allZonesMatrix.reduce((s, zm) => s + zm.zoneActiveCarryForward, 0),
+    );
+    const nextPendingHour = hourlyRollup.find((h) => !h.allZonesEntered && h.baseTarget > 0) || null;
     const lastActiveHour = [...hourlyRollup].reverse().find((h) => h.hasEntry) || null;
 
     return {
@@ -273,7 +290,7 @@ export const ZoneHourlyTotalMatrix: React.FC<{
       overallAchPct,
       totalDrops,
       totalDropUnits,
-      activeCarryForward: runningDrop,
+      activeCarryForward,
       nextPendingHour,
       lastActiveHour,
     };
@@ -664,13 +681,48 @@ export const ZoneHourlyTotalMatrix: React.FC<{
                       </button>
                     </td>
                     {zm.hourlyTotals.map((ht) => (
-                      <td key={ht.hourNo} className="table-td text-right tabular-nums">
-                        <span className={cn('font-semibold', ht.hasEntry ? 'text-navy-900' : 'text-slate-400')}>
+                      <td
+                        key={ht.hourNo}
+                        className={cn(
+                          'table-td text-right tabular-nums align-top py-2.5',
+                          ht.carryIn > 0 && 'bg-amber-50/40',
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'text-xs font-extrabold',
+                            ht.hasEntry ? 'text-navy-900' : 'text-slate-400',
+                          )}
+                        >
                           {ht.hasEntry ? formatNumber(ht.actual) : '—'}
                         </span>
-                        <span className="block text-[9px] text-slate-400">
-                          /{formatNumber(ht.target)}
+                        <span
+                          className={cn(
+                            'block text-[10px] font-bold',
+                            ht.carryIn > 0 ? 'text-amber-700' : 'text-slate-400',
+                          )}
+                        >
+                          /{formatNumber(ht.revisedTarget)}
                         </span>
+                        {ht.carryIn > 0 && (
+                          <span className="mt-0.5 inline-block rounded bg-amber-100 px-1 py-0 text-[9px] font-semibold text-amber-800 whitespace-nowrap">
+                            {formatNumber(ht.target)}+{formatNumber(ht.carryIn)}
+                          </span>
+                        )}
+                        {ht.balance !== null && (
+                          <span
+                            className={cn(
+                              'mt-0.5 block text-[9px] font-bold whitespace-nowrap',
+                              ht.balance < 0 ? 'text-rose-600' : 'text-emerald-600',
+                            )}
+                          >
+                            {ht.balance < 0
+                              ? `${formatNumber(ht.balance)} → nxt`
+                              : ht.balance > 0
+                                ? `+${formatNumber(ht.balance)} ✓`
+                                : '0 ✓'}
+                          </span>
+                        )}
                       </td>
                     ))}
                     <td className="table-td text-right bg-slate-50 font-bold tabular-nums text-navy-900">
@@ -1109,6 +1161,53 @@ export const ZoneHourlyTotalMatrix: React.FC<{
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-navy-900">
                       {formatPercent(zm.zoneAchPct)}
+                    </td>
+                  </tr>
+
+                  {/* Per-Zone Drop Carry-Forward Rows */}
+                  <tr className="bg-amber-50/70 text-[11px] font-semibold text-amber-900">
+                    <td className="px-4 py-2 sticky left-0 bg-amber-50 border-r border-amber-200 whitespace-nowrap">
+                      + Dropped Pcs (Prev Hr)
+                    </td>
+                    {zm.hourlyTotals.map((ht) => (
+                      <td
+                        key={ht.hourNo}
+                        className={cn(
+                          'px-2 py-2 text-center tabular-nums whitespace-nowrap',
+                          ht.carryIn > 0 ? 'text-amber-700 font-bold' : 'text-slate-300',
+                        )}
+                      >
+                        {ht.carryIn > 0 ? `+${formatNumber(ht.carryIn)}` : '0'}
+                      </td>
+                    ))}
+                    <td colSpan={4} className="px-4 py-2 text-right text-[10px] text-amber-800">
+                      {zm.zoneActiveCarryForward > 0
+                        ? `Carry-Forward Balance: +${formatNumber(zm.zoneActiveCarryForward)} pcs`
+                        : 'No pending carry-forward'}
+                    </td>
+                  </tr>
+                  <tr className="bg-navy-900 text-white text-[11px] font-bold">
+                    <td className="px-4 py-2 sticky left-0 bg-navy-900 border-r border-navy-800 whitespace-nowrap uppercase tracking-wider">
+                      Next Target (Base + Drop)
+                    </td>
+                    {zm.hourlyTotals.map((ht) => (
+                      <td
+                        key={ht.hourNo}
+                        className={cn(
+                          'px-2 py-2 text-center tabular-nums whitespace-nowrap',
+                          ht.carryIn > 0 ? 'text-amber-300' : 'text-white',
+                        )}
+                      >
+                        <div>{formatNumber(ht.revisedTarget)}</div>
+                        {ht.carryIn > 0 && (
+                          <div className="text-[9px] font-normal text-amber-200/90">
+                            {formatNumber(ht.target)}+{formatNumber(ht.carryIn)}
+                          </div>
+                        )}
+                      </td>
+                    ))}
+                    <td colSpan={4} className="px-4 py-2 text-right text-[10px] text-amber-200">
+                      Base {formatNumber(zm.zoneTotalTarget)}
                     </td>
                   </tr>
                 </tbody>
