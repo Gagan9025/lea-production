@@ -86,7 +86,10 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
     const activeZones =
       zoneFilter === 'ALL' ? visibleZones : visibleZones.filter((z) => z.id === zoneFilter);
     const activeZoneSet = new Set(activeZones.map((z) => z.id));
-    const scopedLines = lines.filter((l) => l.zoneId && activeZoneSet.has(l.zoneId));
+    const scopedLines =
+      zoneFilter === 'ALL'
+        ? lines
+        : lines.filter((l) => l.zoneId && activeZoneSet.has(l.zoneId));
 
     const allDrops: DropRow[] = [];
 
@@ -449,24 +452,24 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
 
           {/* 5 Simple Understandable Top KPIs */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-4">
-            <div className="rounded-xl bg-white/[0.08] border border-white/10 p-3.5">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
+            <div className="rounded-xl bg-white/[0.08] border border-white/10 p-3.5 sm:p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
                 Daily Target
               </p>
-              <p className="mt-1 text-xl sm:text-2xl font-extrabold text-white tabular-nums">
+              <p className="mt-1 text-3xl sm:text-4xl font-black text-white tabular-nums tracking-tight leading-none">
                 {formatNumber(reviewData.totalTarget)}
               </p>
-              <p className="text-[10px] text-slate-400 mt-0.5">{reviewData.lineDetails.length} line(s)</p>
+              <p className="text-[11px] text-slate-300 mt-1.5">{reviewData.lineDetails.length} line(s)</p>
             </div>
 
-            <div className="rounded-xl bg-white/[0.08] border border-white/10 p-3.5">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
+            <div className="rounded-xl bg-white/[0.08] border border-white/10 p-3.5 sm:p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
                 Actual Produced
               </p>
-              <p className="mt-1 text-xl sm:text-2xl font-extrabold text-emerald-300 tabular-nums">
+              <p className="mt-1 text-3xl sm:text-4xl font-black text-emerald-300 tabular-nums tracking-tight leading-none">
                 {formatNumber(reviewData.totalActual)}
               </p>
-              <div className="mt-1.5 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+              <div className="mt-2 h-2 w-full rounded-full bg-white/10 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-emerald-400"
                   style={{ width: `${Math.min(100, Math.max(0, reviewData.achPct))}%` }}
@@ -476,47 +479,47 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
 
             <div
               className={cn(
-                'rounded-xl border p-3.5',
+                'rounded-xl border p-3.5 sm:p-4',
                 reviewData.totalDropUnits > 0
-                  ? 'bg-rose-600/35 border-rose-400/60 ring-1 ring-rose-400/40'
+                  ? 'bg-rose-600/40 border-rose-400/70 ring-1 ring-rose-400/50'
                   : 'bg-white/[0.08] border-white/10',
               )}
             >
-              <p className="text-[10px] font-bold uppercase tracking-wider text-rose-100 flex items-center gap-1">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-rose-100 flex items-center gap-1">
                 {reviewData.totalDropUnits > 0 && <AlertTriangle className="h-3.5 w-3.5" />}
                 Total Drop (Pcs)
               </p>
-              <p className="mt-1 text-xl sm:text-2xl font-extrabold text-white tabular-nums">
+              <p className="mt-1 text-3xl sm:text-4xl font-black text-white tabular-nums tracking-tight leading-none">
                 {reviewData.totalDropUnits > 0 ? `-${formatNumber(reviewData.totalDropUnits)}` : '0'}
               </p>
-              <p className="text-[10px] text-rose-100/90 mt-0.5">
+              <p className="text-[11px] text-rose-100/90 mt-1.5">
                 {reviewData.allDrops.length} drop entr{reviewData.allDrops.length === 1 ? 'y' : 'ies'}
               </p>
             </div>
 
-            <div className="rounded-xl bg-white/[0.08] border border-white/10 p-3.5">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
+            <div className="rounded-xl bg-white/[0.08] border border-white/10 p-3.5 sm:p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
                 Achievement %
               </p>
-              <p className="mt-1 text-xl sm:text-2xl font-extrabold text-amber-300 tabular-nums">
+              <p className="mt-1 text-3xl sm:text-4xl font-black text-amber-300 tabular-nums tracking-tight leading-none">
                 {formatPercent(reviewData.achPct)}
               </p>
-              <p className="text-[10px] text-slate-300 mt-0.5">
+              <p className="text-[11px] text-slate-300 mt-1.5">
                 {reviewData.totalVariance >= 0
                   ? `+${formatNumber(reviewData.totalVariance)} ahead`
                   : `${formatNumber(reviewData.totalVariance)} vs daily`}
               </p>
             </div>
 
-            <div className="col-span-2 sm:col-span-1 rounded-xl bg-white/[0.08] border border-white/10 p-3.5">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
+            <div className="col-span-2 sm:col-span-1 rounded-xl bg-white/[0.08] border border-white/10 p-3.5 sm:p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
                 Lines Status
               </p>
-              <div className="mt-1.5 flex items-center gap-3 text-sm font-extrabold tabular-nums">
+              <div className="mt-1.5 flex items-center gap-3 text-xl sm:text-2xl font-black tabular-nums leading-none">
                 <span className="text-emerald-300">{reviewData.linesOnTarget} OK</span>
                 <span className="text-rose-300">{reviewData.linesWithDrops} Drop</span>
               </div>
-              <p className="text-[10px] text-slate-300 mt-1">
+              <p className="text-[11px] text-slate-300 mt-1.5">
                 {reviewData.activeCarryForward > 0
                   ? `Carry-fwd: +${formatNumber(reviewData.activeCarryForward)} pcs`
                   : 'No carry-over shortage'}
@@ -621,18 +624,18 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
                     </span>
                   )}
                 </div>
-                <p className={cn('mt-1 text-lg font-extrabold leading-none', dropped ? 'text-rose-700' : 'text-navy-900')}>
+                <p className={cn('mt-1.5 text-2xl sm:text-3xl font-black leading-none tracking-tight', dropped ? 'text-rose-700' : 'text-navy-900')}>
                   {h.hasEntry ? formatNumber(h.actual) : '—'}
                 </p>
-                <p className="text-[10px] font-semibold text-slate-500 mt-1">
+                <p className="text-xs font-bold text-slate-600 mt-1.5">
                   Tgt: {formatNumber(h.revisedTarget)}
                 </p>
                 {dropped ? (
-                  <p className="mt-1.5 rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                  <p className="mt-1.5 rounded-md bg-rose-600 px-1.5 py-1 text-[11px] font-black text-white">
                     DROP {formatNumber(h.balance)}
                   </p>
                 ) : recovered ? (
-                  <p className="mt-1.5 rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  <p className="mt-1.5 rounded-md bg-emerald-600 px-1.5 py-1 text-[11px] font-extrabold text-white">
                     {h.balance! > 0 ? `+${formatNumber(h.balance)} OK` : 'TARGET ✓'}
                   </p>
                 ) : (
@@ -698,14 +701,14 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
 
                 <div className="mt-3 flex items-baseline justify-between tabular-nums">
                   <div>
-                    <p className="text-2xl font-extrabold text-navy-900">{formatNumber(zs.actual)}</p>
-                    <p className="text-[11px] text-slate-500">of {formatNumber(zs.target)} daily target</p>
+                    <p className="text-3xl sm:text-4xl font-black text-navy-900 leading-none tracking-tight">{formatNumber(zs.actual)}</p>
+                    <p className="text-xs font-semibold text-slate-500 mt-1">of {formatNumber(zs.target)} daily target</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-lg font-extrabold text-navy-900">{formatPercent(zs.achPct)}</p>
+                    <p className="text-2xl sm:text-3xl font-black text-navy-900 leading-none">{formatPercent(zs.achPct)}</p>
                     <p
                       className={cn(
-                        'text-xs font-bold',
+                        'text-sm font-extrabold mt-1',
                         zs.variance < 0 ? 'text-rose-600' : 'text-emerald-600',
                       )}
                     >
@@ -830,11 +833,11 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
                   <p className="text-[11px] text-slate-500 mt-0.5">Supervisor: {ld.supervisorName}</p>
                 </div>
                 <div className="text-right tabular-nums">
-                  <p className="text-sm font-extrabold text-navy-900">
+                  <p className="text-lg font-black text-navy-900 leading-tight">
                     {formatNumber(ld.actualTotal)}{' '}
-                    <span className="text-xs font-medium text-slate-400">/ {formatNumber(ld.dailyTarget)}</span>
+                    <span className="text-xs font-bold text-slate-400">/ {formatNumber(ld.dailyTarget)}</span>
                   </p>
-                  <p className={cn('text-[11px] font-bold', ld.dropQty > 0 ? 'text-rose-600' : 'text-emerald-600')}>
+                  <p className={cn('text-xs font-extrabold', ld.dropQty > 0 ? 'text-rose-600' : 'text-emerald-600')}>
                     {ld.dropQty > 0 ? `DROP -${formatNumber(ld.dropQty)}` : formatPercent(ld.achPct)}
                   </p>
                 </div>
@@ -845,17 +848,19 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
                   <div
                     key={c.hourNo}
                     className={cn(
-                      'shrink-0 min-w-[58px] rounded-lg border px-2 py-1.5 text-center tabular-nums text-[10px]',
+                      'shrink-0 min-w-[68px] rounded-lg border px-2 py-2 text-center tabular-nums',
                       c.isDrop
-                        ? 'border-rose-400 bg-rose-100 text-rose-900 font-extrabold'
+                        ? 'border-rose-400 bg-rose-100 text-rose-900'
                         : c.actualQty !== null
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-900 font-bold'
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                           : 'border-slate-200 bg-slate-50 text-slate-400',
                     )}
                   >
-                    <p className="text-[9px] font-bold opacity-75">{c.label}</p>
-                    <p>{c.actualQty !== null ? formatNumber(c.actualQty) : '—'}</p>
-                    <p className="text-[8px] opacity-75">/{formatNumber(c.targetQty)}</p>
+                    <p className="text-[10px] font-bold opacity-80">{c.label}</p>
+                    <p className="text-base font-black leading-tight mt-0.5">
+                      {c.actualQty !== null ? formatNumber(c.actualQty) : '—'}
+                    </p>
+                    <p className="text-[10px] font-semibold opacity-75">/{formatNumber(c.targetQty)}</p>
                   </div>
                 ))}
               </div>
@@ -919,43 +924,45 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
                       </div>
                       <p className="text-[10px] text-slate-500 mt-0.5">{ld.supervisorName}</p>
                     </td>
-                    <td className="table-td text-right font-semibold tabular-nums text-slate-700">
+                    <td className="table-td text-right text-base font-black tabular-nums text-slate-800">
                       {formatNumber(ld.dailyTarget)}
                     </td>
                     {ld.cells.map((c) => (
                       <td
                         key={c.hourNo}
                         className={cn(
-                          'table-td text-center px-2 tabular-nums',
+                          'table-td text-center px-2.5 py-2.5 tabular-nums',
                           c.isDrop
-                            ? 'bg-rose-100 text-rose-900 font-extrabold ring-1 ring-inset ring-rose-300'
+                            ? 'bg-rose-100 text-rose-900 ring-1 ring-inset ring-rose-300'
                             : c.actualQty !== null
-                              ? 'bg-emerald-50/70 text-emerald-900 font-semibold'
+                              ? 'bg-emerald-50/70 text-emerald-900'
                               : 'text-slate-400',
                         )}
                       >
-                        <div>{c.actualQty !== null ? formatNumber(c.actualQty) : '—'}</div>
-                        <div className="text-[9px] opacity-70">/{formatNumber(c.targetQty)}</div>
+                        <div className="text-base font-black leading-tight">
+                          {c.actualQty !== null ? formatNumber(c.actualQty) : '—'}
+                        </div>
+                        <div className="text-[11px] font-bold opacity-75">/{formatNumber(c.targetQty)}</div>
                         {c.isDrop && (
-                          <div className="text-[9px] font-extrabold text-rose-700">
+                          <div className="text-[11px] font-black text-rose-700">
                             -{formatNumber(c.dropQty)}
                           </div>
                         )}
                       </td>
                     ))}
-                    <td className="table-td text-right font-extrabold text-navy-900 tabular-nums">
+                    <td className="table-td text-right text-lg font-black text-navy-900 tabular-nums">
                       {formatNumber(ld.actualTotal)}
                     </td>
                     <td className="table-td text-right bg-rose-50/60 tabular-nums">
                       {ld.dropQty > 0 ? (
-                        <span className="inline-flex items-center rounded-md bg-rose-600 px-2 py-0.5 text-[11px] font-extrabold text-white">
+                        <span className="inline-flex items-center rounded-md bg-rose-600 px-2.5 py-1 text-sm font-black text-white">
                           -{formatNumber(ld.dropQty)}
                         </span>
                       ) : (
-                        <span className="text-emerald-600 font-bold">0 ✓</span>
+                        <span className="text-sm text-emerald-600 font-black">0 ✓</span>
                       )}
                     </td>
-                    <td className="table-td text-right font-bold tabular-nums text-navy-900">
+                    <td className="table-td text-right text-base font-black tabular-nums text-navy-900">
                       {formatPercent(ld.achPct)}
                     </td>
                   </tr>
@@ -1013,10 +1020,10 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
 
                 <div className="flex items-center gap-3 shrink-0">
                   <div className="text-right tabular-nums">
-                    <p className="text-xs font-semibold text-slate-500">
+                    <p className="text-sm font-bold text-slate-600">
                       {formatNumber(d.actualQty)} / {formatNumber(d.targetQty)}
                     </p>
-                    <p className="text-sm font-extrabold text-rose-600">
+                    <p className="text-lg font-black text-rose-600 leading-tight">
                       -{formatNumber(d.dropQty)} pcs
                     </p>
                   </div>
