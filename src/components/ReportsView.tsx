@@ -41,7 +41,6 @@ export const ReportsView: React.FC = () => {
   const [fromDate, setFromDate] = useState(() => addDaysISO(getTodayISO(), -6));
   const [toDate, setToDate] = useState(() => getTodayISO());
   const [lineFilter, setLineFilter] = useState('ALL');
-  const [officialOnly, setOfficialOnly] = useState(true);
 
   const lines = useMemo(
     () => (currentUser ? getAccessibleLines(currentUser, db) : []),
@@ -63,7 +62,7 @@ export const ReportsView: React.FC = () => {
         p.productionDate <= toDate &&
         lineIds.has(p.lineId) &&
         (lineFilter === 'ALL' || p.lineId === lineFilter) &&
-        (!officialOnly || p.status === 'APPROVED'),
+        p.status !== 'REJECTED',
     );
 
     const totalTarget = round3(filteredTargets.reduce((s, t) => s + t.targetQty, 0));
@@ -73,7 +72,7 @@ export const ReportsView: React.FC = () => {
 
     const summaryPairs = [
       { label: 'Total Target', value: formatNumber(totalTarget) },
-      { label: officialOnly ? 'Approved Actual' : 'Submitted Actual', value: formatNumber(totalActual) },
+      { label: 'Total Actual Qty', value: formatNumber(totalActual) },
       { label: 'Total Shortage', value: formatNumber(totalShortage) },
       { label: 'Achievement %', value: formatPercent(totalAch) },
     ];
@@ -267,7 +266,7 @@ export const ReportsView: React.FC = () => {
     }
 
     return { columns, rows, summaryPairs };
-  }, [db, reportType, fromDate, toDate, lineFilter, lineIds, lines, officialOnly, currentUser?.roleCode]);
+  }, [db, reportType, fromDate, toDate, lineFilter, lineIds, lines, currentUser?.roleCode]);
 
   if (!currentUser) return null;
 
@@ -281,7 +280,7 @@ export const ReportsView: React.FC = () => {
     const payload = {
       title: `${label} Report`,
       subtitle: `${formatShortDate(fromDate)} to ${formatShortDate(toDate)} • ${
-        officialOnly ? 'Approved Official Totals' : 'Includes Pending/Rejected'
+        'Total Production Qty'
       }`,
       fileName: `prodtrack-${reportType.toLowerCase()}-${fromDate}-to-${toDate}`,
       columns: builtReport.columns,
@@ -354,15 +353,6 @@ export const ReportsView: React.FC = () => {
             ))}
           </select>
         </div>
-        <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 cursor-pointer text-xs font-semibold text-navy-900">
-          <input
-            type="checkbox"
-            checked={officialOnly}
-            onChange={(e) => setOfficialOnly(e.target.checked)}
-            className="rounded border-slate-300 text-navy-900 focus:ring-navy-700"
-          />
-          Approved Official Totals Only
-        </label>
       </div>
 
       {/* Summary KPI strip */}

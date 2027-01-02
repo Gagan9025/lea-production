@@ -45,7 +45,6 @@ interface DropRow {
  */
 export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) => {
   const { db, currentUser, selectedDate, selectedShiftId, pushToast, triggerLoader } = useApp();
-  const [includePending, setIncludePending] = useState(true);
   const [onlyDrops, setOnlyDrops] = useState(false);
   const [zoneFilter, setZoneFilter] = useState<string>('ALL');
 
@@ -113,15 +112,8 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
         const prod = lProds.find((p) => p.hourNo === slot.hourNo) ?? null;
 
         let countedActual: number | null = null;
-        if (prod) {
-          if (prod.status === 'APPROVED') {
-            countedActual = prod.actualQty;
-          } else if (
-            includePending &&
-            (prod.status === 'PENDING_APPROVAL' || prod.status === 'RESUBMITTED')
-          ) {
-            countedActual = prod.actualQty;
-          }
+        if (prod && prod.status !== 'REJECTED') {
+          countedActual = prod.actualQty;
         }
 
         const isDrop = Boolean(prod && prod.shortageQty > 0);
@@ -323,7 +315,7 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
       reasonBreakdown,
       hourlySummary,
     };
-  }, [db, lines, visibleZones, zoneFilter, hourSlots, selectedDate, selectedShiftId, includePending, onlyDrops]);
+  }, [db, lines, visibleZones, zoneFilter, hourSlots, selectedDate, selectedShiftId, onlyDrops]);
 
   if (!currentUser) return null;
 
@@ -337,7 +329,7 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
     triggerLoader('sync', `GENERATING ${mode} REVIEW ${format.toUpperCase()}`, 500);
     const payload = {
       title,
-      subtitle: `${formatShortDate(selectedDate)} • ${includePending ? 'Includes Pending' : 'Official Approved'}`,
+      subtitle: `${formatShortDate(selectedDate)} • Total Production Qty`,
       fileName: `${mode}_Review_${selectedDate}`,
       summaryPairs: [
         { label: 'Daily Target', value: formatNumber(reviewData.totalTarget) },
@@ -418,7 +410,7 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
                   {isFM ? 'Factory Manager Review' : 'Production Manager Review'}
                 </span>
                 <span className="text-[11px] font-semibold text-slate-300">
-                  {formatShortDate(selectedDate)} • {includePending ? 'Live incl. Pending' : 'Official Approved'}
+                  {formatShortDate(selectedDate)} • Total Production Qty
                 </span>
               </div>
               <h2 className="mt-1.5 text-lg sm:text-xl font-extrabold tracking-tight text-white">
@@ -428,28 +420,6 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="inline-flex rounded-lg bg-white/10 p-0.5 text-[11px] border border-white/15">
-                <button
-                  type="button"
-                  onClick={() => setIncludePending(true)}
-                  className={cn(
-                    'rounded-md px-2.5 py-1 font-bold transition-colors',
-                    includePending ? 'bg-amber-400 text-navy-950' : 'text-slate-200 hover:bg-white/10',
-                  )}
-                >
-                  Live (+Pending)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIncludePending(false)}
-                  className={cn(
-                    'rounded-md px-2.5 py-1 font-bold transition-colors',
-                    !includePending ? 'bg-white text-navy-900' : 'text-slate-200 hover:bg-white/10',
-                  )}
-                >
-                  Approved Only
-                </button>
-              </div>
               <button
                 type="button"
                 onClick={() => handleExport('xlsx')}

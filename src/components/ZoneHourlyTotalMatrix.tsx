@@ -33,7 +33,6 @@ export const ZoneHourlyTotalMatrix: React.FC<{
   onOpenLine?: (lineId: string) => void;
 }> = ({ onOpenLine }) => {
   const { db, currentUser, selectedDate, selectedShiftId } = useApp();
-  const [includePending, setIncludePending] = useState(false);
   const [selectedZoneId, setSelectedZoneId] = useState<string>('ALL');
   const [hourFilterByZone, setHourFilterByZone] = useState<Record<string, number | null>>({});
 
@@ -100,13 +99,11 @@ export const ZoneHourlyTotalMatrix: React.FC<{
 
           let countedQty: number | null = null;
           let isPendingOnly = false;
+          if (prod && prod.status !== 'REJECTED') {
+            countedQty = prod.actualQty;
+            isPendingOnly = prod.status === 'PENDING_APPROVAL' || prod.status === 'RESUBMITTED';
+          }
           if (prod) {
-            if (prod.status === 'APPROVED') {
-              countedQty = prod.actualQty;
-            } else if (includePending && (prod.status === 'PENDING_APPROVAL' || prod.status === 'RESUBMITTED')) {
-              countedQty = prod.actualQty;
-              isPendingOnly = true;
-            }
 
             // Capture EVERY drop (shortage below target) for this zone so In-charge always sees the exact reason
             if (prod.shortageQty > 0) {
@@ -213,7 +210,7 @@ export const ZoneHourlyTotalMatrix: React.FC<{
         totalZoneDropUnits,
       };
     });
-  }, [visibleZones, accessibleLines, db, selectedDate, selectedShiftId, hourSlots, includePending]);
+  }, [visibleZones, accessibleLines, db, selectedDate, selectedShiftId, hourSlots]);
 
   const matrixByZone = useMemo(() => {
     if (selectedZoneId === 'ALL') return allZonesMatrix;
@@ -312,31 +309,6 @@ export const ZoneHourlyTotalMatrix: React.FC<{
             <p className="text-xs text-slate-500">
               Hourly subtotal per zone with exact root-cause reasons whenever production drops below target
             </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setIncludePending(false)}
-              className={cn(
-                'rounded-md px-2.5 py-1 font-semibold transition-colors',
-                !includePending ? 'bg-navy-900 text-white' : 'text-slate-600 hover:bg-slate-100',
-              )}
-            >
-              Approved Official
-            </button>
-            <button
-              type="button"
-              onClick={() => setIncludePending(true)}
-              className={cn(
-                'rounded-md px-2.5 py-1 font-semibold transition-colors',
-                includePending ? 'bg-amber-500 text-white' : 'text-slate-600 hover:bg-slate-100',
-              )}
-            >
-              + Include Pending
-            </button>
           </div>
         </div>
       </div>
@@ -443,7 +415,7 @@ export const ZoneHourlyTotalMatrix: React.FC<{
 
               <div className="rounded-xl bg-white/[0.07] border border-white/10 p-3 sm:p-3.5">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
-                  Total Actual ({includePending ? 'incl. Pending' : 'Official'})
+                  Total Actual Qty
                 </p>
                 <p className="mt-1 text-xl sm:text-2xl font-extrabold text-emerald-300 tabular-nums">
                   {formatNumber(grandSummary.totalActual)}
