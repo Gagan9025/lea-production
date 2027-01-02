@@ -12,7 +12,6 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { InstallAppButton } from '@/components/InstallAppButton';
 import type { RoleCode, User } from '@/types/domain';
 import { cn } from '@/lib/utils';
 
@@ -322,7 +321,6 @@ export const LoginPage: React.FC = () => {
                   Login
                   <ArrowRight className="h-4 w-4" />
                 </button>
-                <InstallAppButton className="w-full" />
               </form>
             </div>
 

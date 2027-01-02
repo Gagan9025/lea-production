@@ -44,7 +44,7 @@ interface DropRow {
  *  - FM (Factory Manager Review): Zone Scorecards, Top Drop Reasons & Highlighted Critical Drops
  */
 export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) => {
-  const { db, currentUser, selectedDate, selectedShiftId, pushToast, triggerLoader } = useApp();
+  const { db, currentUser, selectedDate, selectedShiftId, pushToast } = useApp();
   const [onlyDrops, setOnlyDrops] = useState(false);
   const [zoneFilter, setZoneFilter] = useState<string>('ALL');
 
@@ -335,7 +335,6 @@ export const ManagementReviewView: React.FC<{ mode: ReviewMode }> = ({ mode }) =
     : `Daily target vs hourly actual across every line with highlighted drops & carry-forward • ${formatShortDate(selectedDate)}`;
 
   const handleExport = (format: 'xlsx' | 'pdf') => {
-    triggerLoader('sync', `GENERATING ${mode} REVIEW ${format.toUpperCase()}`, 500);
     const payload = {
       title,
       subtitle: `${formatShortDate(selectedDate)} • Total Production Qty`,

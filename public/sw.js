@@ -1,6 +1,6 @@
 // Hardened Service Worker for ABLB Hourly Production PWA
 // Prevents "Can't connect to the site" on slow/offline mobile networks and speeds up repeat opens.
-const CACHE_NAME = 'ablb-prod-shell-v14';
+const CACHE_NAME = 'ablb-prod-shell-v15';
 const CORE_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -43,7 +43,7 @@ self.addEventListener('install', (event) => {
       .then((cache) =>
         Promise.all(
           CORE_ASSETS.map((asset) =>
-            cache.add(new Request(asset, { cache: 'reload' })).catch(() => {}),
+            cache.add(new Request(asset, { cache: 'reload' })).catch(() => { }),
           ),
         ),
       )
@@ -94,7 +94,7 @@ self.addEventListener('fetch', (event) => {
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/', clone)).catch(() => {});
+            caches.open(CACHE_NAME).then((cache) => cache.put('/', clone)).catch(() => { });
           }
           return res;
         })
@@ -118,7 +118,7 @@ self.addEventListener('fetch', (event) => {
         return fetch(req).then((res) => {
           if (res && res.status === 200 && res.type === 'basic') {
             const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => { });
           }
           return res;
         });
@@ -134,7 +134,7 @@ self.addEventListener('fetch', (event) => {
         .then((res) => {
           if (res && res.status === 200 && res.type === 'basic') {
             const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => { });
           }
           return res;
         })

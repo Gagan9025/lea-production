@@ -36,7 +36,7 @@ const REPORT_OPTIONS: Array<{ id: ReportType; label: string }> = [
 ];
 
 export const ReportsView: React.FC = () => {
-  const { db, currentUser, pushToast, triggerLoader } = useApp();
+  const { db, currentUser, pushToast } = useApp();
   const [reportType, setReportType] = useState<ReportType>('DAILY');
   const [fromDate, setFromDate] = useState(() => addDaysISO(getTodayISO(), -6));
   const [toDate, setToDate] = useState(() => getTodayISO());
@@ -272,11 +272,6 @@ export const ReportsView: React.FC = () => {
 
   const handleExport = (format: 'xlsx' | 'pdf') => {
     const label = REPORT_OPTIONS.find((r) => r.id === reportType)?.label || reportType;
-    triggerLoader(
-      'sync',
-      `GENERATING ${format.toUpperCase()} — ${label.toUpperCase()}`,
-      550,
-    );
     const payload = {
       title: `${label} Report`,
       subtitle: `${formatShortDate(fromDate)} to ${formatShortDate(toDate)} • ${

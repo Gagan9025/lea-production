@@ -63,13 +63,10 @@ export const AppShell: React.FC<{
     unreadNotificationCount,
     syncState,
     retrySync,
-    triggerLoader,
   } = useApp();
 
   const handleTabSelect = (tabId: string) => {
     if (tabId !== activeTab) {
-      const target = navItems.find((n) => n.id === tabId);
-      triggerLoader('page', target ? `OPENING ${target.label}` : 'LOADING VIEW', 380);
       onTabChange(tabId);
     }
   };
