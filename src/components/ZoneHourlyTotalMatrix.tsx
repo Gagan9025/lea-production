@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Layers } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Layers, TrendingDown, TrendingUp } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { getAccessibleLines } from '@/services/dataService';
 import { formatNumber, formatPercent, formatTime12h, round2, round3 } from '@/lib/calculations';
@@ -77,13 +77,8 @@ export const ZoneHourlyTotalMatrix: React.FC<{
     });
   }, [db.zones, accessibleLines, currentUser?.roleCode]);
 
-  const zonesToRender = useMemo(() => {
-    if (selectedZoneId === 'ALL') return visibleZones;
-    return visibleZones.filter((z) => z.id === selectedZoneId);
-  }, [visibleZones, selectedZoneId]);
-
-  const matrixByZone = useMemo(() => {
-    return zonesToRender.map((zone) => {
+  const allZonesMatrix = useMemo(() => {
+    return visibleZones.map((zone) => {
       const zoneLines = accessibleLines.filter((l) => l.zoneId === zone.id);
       const incharge = db.users.find(
         (u) => u.roleCode === 'INCHARGE' && u.isActive && u.assignedZoneIds?.includes(zone.id),
@@ -165,14 +160,23 @@ export const ZoneHourlyTotalMatrix: React.FC<{
 
       const hourlyTotals = hourSlots.map((slot, idx) => {
         const target = round3(lineRows.reduce((s, r) => s + (r.cells[idx]?.targetQty ?? 0), 0));
+        const submittedTarget = round3(
+          lineRows.reduce(
+            (s, r) => s + (r.cells[idx]?.countedQty !== null ? r.cells[idx]?.targetQty ?? 0 : 0),
+            0,
+          ),
+        );
         const actual = round3(lineRows.reduce((s, r) => s + (r.cells[idx]?.countedQty ?? 0), 0));
+        const hasEntry = lineRows.some((r) => r.cells[idx]?.countedQty !== null);
         const hourDrops = dropItems.filter((d) => d.hourNo === slot.hourNo);
         const totalDropQty = round3(hourDrops.reduce((s, d) => s + d.dropQty, 0));
         return {
           hourNo: slot.hourNo,
           label: slot.label,
           target,
+          submittedTarget,
           actual,
+          hasEntry,
           variance: round3(actual - target),
           dropCount: hourDrops.length,
           totalDropQty,
@@ -198,7 +202,82 @@ export const ZoneHourlyTotalMatrix: React.FC<{
         totalZoneDropUnits,
       };
     });
-  }, [zonesToRender, accessibleLines, db, selectedDate, selectedShiftId, hourSlots, includePending]);
+  }, [visibleZones, accessibleLines, db, selectedDate, selectedShiftId, hourSlots, includePending]);
+
+  const matrixByZone = useMemo(() => {
+    if (selectedZoneId === 'ALL') return allZonesMatrix;
+    return allZonesMatrix.filter((zm) => zm.zone.id === selectedZoneId);
+  }, [allZonesMatrix, selectedZoneId]);
+
+  // Combined Grand Plant Summary across ALL visible zones with automatic hourly drop carry-forward:
+  // Only counts shortfall against lines that have submitted that hour so pending entries never create fake drops.
+  // If Hour 1 drops below target (e.g. Target 264, Actual 240 -> -24), +24 rolls into Hour 2 (Revised 288).
+  const grandSummary = useMemo(() => {
+    let runningDrop = 0;
+    const hourlyRollup = hourSlots.map((slot, idx) => {
+      const baseTarget = round3(
+        allZonesMatrix.reduce((s, zm) => s + (zm.hourlyTotals[idx]?.target ?? 0), 0),
+      );
+      const submittedTarget = round3(
+        allZonesMatrix.reduce((s, zm) => s + (zm.hourlyTotals[idx]?.submittedTarget ?? 0), 0),
+      );
+      const actual = round3(
+        allZonesMatrix.reduce((s, zm) => s + (zm.hourlyTotals[idx]?.actual ?? 0), 0),
+      );
+      const hasEntry = allZonesMatrix.some((zm) => zm.hourlyTotals[idx]?.hasEntry);
+      const dropCount = allZonesMatrix.reduce(
+        (s, zm) => s + (zm.hourlyTotals[idx]?.dropCount ?? 0),
+        0,
+      );
+      const carryIn = runningDrop;
+      const revisedTarget = round3(baseTarget + carryIn);
+
+      let balance: number | null = null;
+      let carryOut = carryIn;
+      if (hasEntry) {
+        // Measure net balance vs submittedTarget + carryIn (equals revisedTarget once all lines submit)
+        balance = round3(actual - (submittedTarget + carryIn));
+        carryOut = balance < 0 ? round3(Math.abs(balance)) : 0;
+        runningDrop = carryOut;
+      }
+
+      return {
+        hourNo: slot.hourNo,
+        label: slot.label,
+        isOt: slot.label.startsWith('OT'),
+        baseTarget,
+        carryIn,
+        revisedTarget,
+        actual,
+        hasEntry,
+        balance,
+        carryOut,
+        dropCount,
+      };
+    });
+
+    const totalBaseTarget = round3(allZonesMatrix.reduce((s, zm) => s + zm.zoneTotalTarget, 0));
+    const totalActual = round3(allZonesMatrix.reduce((s, zm) => s + zm.zoneTotalActual, 0));
+    const totalVariance = round3(totalActual - totalBaseTarget);
+    const overallAchPct = totalBaseTarget > 0 ? round2((totalActual / totalBaseTarget) * 100) : 0;
+    const totalDrops = allZonesMatrix.reduce((s, zm) => s + zm.dropItems.length, 0);
+    const totalDropUnits = round3(allZonesMatrix.reduce((s, zm) => s + zm.totalZoneDropUnits, 0));
+    const nextPendingHour = hourlyRollup.find((h) => !h.hasEntry && h.baseTarget > 0) || null;
+    const lastActiveHour = [...hourlyRollup].reverse().find((h) => h.hasEntry) || null;
+
+    return {
+      hourlyRollup,
+      totalBaseTarget,
+      totalActual,
+      totalVariance,
+      overallAchPct,
+      totalDrops,
+      totalDropUnits,
+      activeCarryForward: runningDrop,
+      nextPendingHour,
+      lastActiveHour,
+    };
+  }, [allZonesMatrix, hourSlots]);
 
   if (!currentUser || matrixByZone.length === 0) return null;
 
@@ -275,6 +354,444 @@ export const ZoneHourlyTotalMatrix: React.FC<{
               {z.zoneCode}
             </button>
           ))}
+        </div>
+      )}
+
+      {/* ====================================================================
+          OFFICIAL ALL ZONES GRAND SUMMARY + HOURLY DROP CARRY-FORWARD
+         ==================================================================== */}
+      {selectedZoneId === 'ALL' && allZonesMatrix.length > 1 && (
+        <div className="card overflow-hidden border-navy-900/20 shadow-elevated">
+          {/* Official Corporate Executive Banner */}
+          <div
+            className="px-5 py-4 sm:px-6 sm:py-5 text-white relative overflow-hidden"
+            style={{
+              background:
+                'linear-gradient(135deg, #061224 0%, #0B1F3A 55%, #12315A 100%)',
+            }}
+          >
+            <div className="absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r from-[#8B0000] via-[#F59E0B] to-[#C8102E]" />
+
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-white/10">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="rounded bg-amber-400/20 border border-amber-300/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300">
+                    All Zones Summary
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-300">
+                    {allZonesMatrix.map((z) => z.zone.zoneCode).join(' + ')} • {accessibleLines.length} Lines
+                  </span>
+                </div>
+                <h4 className="mt-1 text-base sm:text-lg font-extrabold tracking-tight text-white">
+                  Plant Total Production vs Target
+                </h4>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold border',
+                    grandSummary.activeCarryForward > 0
+                      ? 'bg-amber-500/20 border-amber-300/50 text-amber-200'
+                      : 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200',
+                  )}
+                >
+                  {grandSummary.activeCarryForward > 0 ? (
+                    <>
+                      <TrendingDown className="h-3.5 w-3.5" />
+                      Carry-Forward: +{formatNumber(grandSummary.activeCarryForward)}
+                    </>
+                  ) : (
+                    <>
+                      <TrendingUp className="h-3.5 w-3.5" />
+                      {grandSummary.totalActual > 0 ? 'On Target / No Carry-Over' : 'Awaiting Entries'}
+                    </>
+                  )}
+                </span>
+              </div>
+            </div>
+
+            {/* 4 Executive KPI Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
+              <div className="rounded-xl bg-white/[0.07] border border-white/10 p-3 sm:p-3.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                  Total Target (3 Zones)
+                </p>
+                <p className="mt-1 text-xl sm:text-2xl font-extrabold text-white tabular-nums">
+                  {formatNumber(grandSummary.totalBaseTarget)}
+                </p>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  {hourSlots.length} hr schedule{hourSlots.some((s) => s.label.startsWith('OT')) ? ' (incl. OT)' : ''}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-white/[0.07] border border-white/10 p-3 sm:p-3.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                  Total Actual ({includePending ? 'incl. Pending' : 'Official'})
+                </p>
+                <p className="mt-1 text-xl sm:text-2xl font-extrabold text-emerald-300 tabular-nums">
+                  {formatNumber(grandSummary.totalActual)}
+                </p>
+                <div className="mt-1.5 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-300 transition-all duration-300"
+                    style={{ width: `${Math.min(100, Math.max(0, grandSummary.overallAchPct))}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-white/[0.07] border border-white/10 p-3 sm:p-3.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                  Variance (Actual − Target)
+                </p>
+                <p
+                  className={cn(
+                    'mt-1 text-xl sm:text-2xl font-extrabold tabular-nums',
+                    grandSummary.totalVariance < 0
+                      ? 'text-rose-300'
+                      : grandSummary.totalVariance > 0
+                        ? 'text-emerald-300'
+                        : 'text-white',
+                  )}
+                >
+                  {grandSummary.totalVariance > 0
+                    ? `+${formatNumber(grandSummary.totalVariance)}`
+                    : formatNumber(grandSummary.totalVariance)}
+                </p>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  {grandSummary.totalDrops} drop record{grandSummary.totalDrops === 1 ? '' : 's'}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-white/[0.07] border border-white/10 p-3 sm:p-3.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                  Achievement %
+                </p>
+                <p className="mt-1 text-xl sm:text-2xl font-extrabold text-amber-300 tabular-nums">
+                  {formatPercent(grandSummary.overallAchPct)}
+                </p>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  {grandSummary.totalBaseTarget > 0
+                    ? `${formatNumber(Math.max(0, grandSummary.totalBaseTarget - grandSummary.totalActual))} remaining`
+                    : 'No targets set'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Automatic Drop Carry-Forward Callout Strip */}
+          {grandSummary.activeCarryForward > 0 && grandSummary.nextPendingHour && (
+            <div className="px-5 py-3 bg-amber-50 border-b border-amber-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+              <div className="flex items-start sm:items-center gap-2 text-amber-900">
+                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
+                <span>
+                  <strong>Auto Drop Carry-Forward:</strong>{' '}
+                  <strong className="text-rose-700 tabular-nums">
+                    +{formatNumber(grandSummary.activeCarryForward)} units
+                  </strong>{' '}
+                  shortfall from{' '}
+                  <strong>{grandSummary.lastActiveHour?.label || 'previous hour'}</strong> added to{' '}
+                  <strong>{grandSummary.nextPendingHour.label}</strong> target.
+                </span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-amber-300 px-2.5 py-1 font-bold text-navy-900 tabular-nums shrink-0 self-start sm:self-auto">
+                <span>Base {formatNumber(grandSummary.nextPendingHour.baseTarget)}</span>
+                <ArrowRight className="h-3 w-3 text-amber-600" />
+                <span className="text-amber-700">+{formatNumber(grandSummary.nextPendingHour.carryIn)}</span>
+                <ArrowRight className="h-3 w-3 text-amber-600" />
+                <span>
+                  {grandSummary.nextPendingHour.label} Revised:{' '}
+                  {formatNumber(grandSummary.nextPendingHour.revisedTarget)}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Zone-by-Zone Quick Comparison Strip */}
+          <div className="p-4 sm:px-5 sm:pt-4 sm:pb-3 grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50/70 border-b border-slate-200">
+            {allZonesMatrix.map((zm) => (
+              <button
+                key={zm.zone.id}
+                type="button"
+                onClick={() => setSelectedZoneId(zm.zone.id)}
+                className="text-left rounded-xl border border-slate-200 bg-white p-3 hover:border-navy-700 hover:shadow-sm transition-all"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-bold text-navy-900">
+                    {zm.zone.zoneCode}
+                  </span>
+                  <span
+                    className={cn(
+                      'rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums',
+                      zm.zoneAchPct >= 100
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : zm.zoneTotalActual > 0
+                          ? 'bg-amber-50 text-amber-700'
+                          : 'bg-slate-100 text-slate-600',
+                    )}
+                  >
+                    {formatPercent(zm.zoneAchPct)}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-sm font-extrabold text-navy-900 tabular-nums">
+                  {formatNumber(zm.zoneTotalActual)}{' '}
+                  <span className="text-xs font-medium text-slate-400">
+                    / {formatNumber(zm.zoneTotalTarget)}
+                  </span>
+                </p>
+                <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className={cn(
+                      'h-full rounded-full',
+                      zm.zoneAchPct >= 100 ? 'bg-emerald-500' : 'bg-navy-700',
+                    )}
+                    style={{ width: `${Math.min(100, Math.max(0, zm.zoneAchPct))}%` }}
+                  />
+                </div>
+                <div className="mt-1.5 flex items-center justify-between text-[10px] tabular-nums">
+                  <span className="text-slate-500">{zm.lineRows.length} lines</span>
+                  <span
+                    className={cn(
+                      'font-bold',
+                      zm.zoneVariance < 0
+                        ? 'text-rose-600'
+                        : zm.zoneVariance > 0
+                          ? 'text-emerald-600'
+                          : 'text-slate-400',
+                    )}
+                  >
+                    {zm.zoneVariance > 0 ? `+${formatNumber(zm.zoneVariance)}` : formatNumber(zm.zoneVariance)}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {/* Mobile Hourly Carry-Forward Strip */}
+          <div className="md:hidden p-4 space-y-2.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              Combined Hourly Rollup (Drop auto-added to next hour)
+            </p>
+            <div className="flex gap-2.5 overflow-x-auto pb-1 -mx-1 px-1">
+              {grandSummary.hourlyRollup.map((h) => (
+                <div
+                  key={h.hourNo}
+                  className={cn(
+                    'shrink-0 min-w-[108px] rounded-xl border p-2.5 tabular-nums',
+                    h.carryIn > 0
+                      ? 'border-amber-300 bg-amber-50/70'
+                      : h.balance !== null && h.balance >= 0
+                        ? 'border-emerald-200 bg-emerald-50/50'
+                        : 'border-slate-200 bg-white',
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={cn('text-[11px] font-extrabold', h.isOt ? 'text-amber-700' : 'text-navy-900')}>
+                      {h.label}
+                    </span>
+                    {h.carryIn > 0 && (
+                      <span className="rounded bg-amber-500 px-1 py-0 text-[9px] font-bold text-white">
+                        +{formatNumber(h.carryIn)}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-sm font-extrabold text-navy-900">
+                    {h.hasEntry ? formatNumber(h.actual) : '—'}{' '}
+                    <span className="text-[10px] font-semibold text-slate-500">
+                      / {formatNumber(h.revisedTarget)}
+                    </span>
+                  </p>
+                  <p className="text-[9px] text-slate-500 mt-0.5">
+                    Base: {formatNumber(h.baseTarget)}
+                  </p>
+                  {h.balance !== null ? (
+                    <p
+                      className={cn(
+                        'text-[10px] font-bold mt-0.5',
+                        h.balance < 0 ? 'text-rose-600' : 'text-emerald-700',
+                      )}
+                    >
+                      {h.balance < 0
+                        ? `Drop ${formatNumber(h.balance)} → next`
+                        : h.balance > 0
+                          ? `+${formatNumber(h.balance)} Ahead`
+                          : 'Recovered ✓'}
+                    </p>
+                  ) : (
+                    <p className="text-[9px] font-semibold text-slate-400 mt-0.5">Pending entry</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Desktop Official Combined Hourly Table with Carry-Forward Rows */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr>
+                  <th className="table-th sticky left-0 z-10 bg-slate-50 min-w-[180px]">
+                    All Zones Breakdown
+                  </th>
+                  {grandSummary.hourlyRollup.map((h) => (
+                    <th
+                      key={h.hourNo}
+                      className={cn(
+                        'table-th text-right min-w-[82px]',
+                        h.isOt && 'bg-amber-50 text-amber-800',
+                      )}
+                    >
+                      {h.label}
+                    </th>
+                  ))}
+                  <th className="table-th text-right bg-slate-100 text-navy-900 min-w-[96px]">
+                    Total
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {allZonesMatrix.map((zm) => (
+                  <tr key={zm.zone.id} className="hover:bg-slate-50/70">
+                    <td className="table-td sticky left-0 bg-white font-semibold text-navy-900">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedZoneId(zm.zone.id)}
+                        className="hover:underline text-left flex items-center gap-2"
+                      >
+                        <span className="font-mono text-[10px] bg-slate-100 px-1.5 py-0.5 rounded">
+                          {zm.zone.zoneCode}
+                        </span>
+                        <span>{zm.zone.name.split('(')[0].trim()}</span>
+                      </button>
+                    </td>
+                    {zm.hourlyTotals.map((ht) => (
+                      <td key={ht.hourNo} className="table-td text-right tabular-nums">
+                        <span className={cn('font-semibold', ht.hasEntry ? 'text-navy-900' : 'text-slate-400')}>
+                          {ht.hasEntry ? formatNumber(ht.actual) : '—'}
+                        </span>
+                        <span className="block text-[9px] text-slate-400">
+                          /{formatNumber(ht.target)}
+                        </span>
+                      </td>
+                    ))}
+                    <td className="table-td text-right bg-slate-50 font-bold tabular-nums text-navy-900">
+                      {formatNumber(zm.zoneTotalActual)}
+                      <span className="block text-[9px] font-medium text-slate-500">
+                        /{formatNumber(zm.zoneTotalTarget)}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+
+                {/* Combined Total Actual */}
+                <tr className="bg-emerald-50/70 border-t-2 border-navy-900/15 font-bold">
+                  <td className="table-td sticky left-0 bg-emerald-50 text-emerald-900 uppercase text-[11px] tracking-wider">
+                    Total Actual (All 3)
+                  </td>
+                  {grandSummary.hourlyRollup.map((h) => (
+                    <td key={h.hourNo} className="table-td text-right tabular-nums text-emerald-900">
+                      {h.hasEntry ? formatNumber(h.actual) : '—'}
+                    </td>
+                  ))}
+                  <td className="table-td text-right bg-emerald-100/70 tabular-nums text-emerald-950 font-extrabold">
+                    {formatNumber(grandSummary.totalActual)}
+                  </td>
+                </tr>
+
+                {/* Base Target */}
+                <tr className="bg-slate-50/60">
+                  <td className="table-td sticky left-0 bg-slate-50 font-medium text-slate-600">
+                    Base Hourly Target
+                  </td>
+                  {grandSummary.hourlyRollup.map((h) => (
+                    <td key={h.hourNo} className="table-td text-right tabular-nums text-slate-600">
+                      {formatNumber(h.baseTarget)}
+                    </td>
+                  ))}
+                  <td className="table-td text-right bg-slate-100 tabular-nums font-semibold text-slate-700">
+                    {formatNumber(grandSummary.totalBaseTarget)}
+                  </td>
+                </tr>
+
+                {/* Carry-In Drop from Previous Hour */}
+                <tr className="bg-amber-50/50">
+                  <td className="table-td sticky left-0 bg-amber-50 font-semibold text-amber-800">
+                    + Carry-In Drop (Prev Hr)
+                  </td>
+                  {grandSummary.hourlyRollup.map((h) => (
+                    <td
+                      key={h.hourNo}
+                      className={cn(
+                        'table-td text-right tabular-nums font-bold',
+                        h.carryIn > 0 ? 'text-amber-700' : 'text-slate-300',
+                      )}
+                    >
+                      {h.carryIn > 0 ? `+${formatNumber(h.carryIn)}` : '0'}
+                    </td>
+                  ))}
+                  <td className="table-td text-right bg-amber-100/60 tabular-nums font-bold text-amber-800">
+                    {grandSummary.activeCarryForward > 0
+                      ? `+${formatNumber(grandSummary.activeCarryForward)}`
+                      : '0'}
+                  </td>
+                </tr>
+
+                {/* Revised Effective Target (Base + Carry-In) */}
+                <tr className="bg-navy-900 text-white font-bold">
+                  <td className="px-4 py-2.5 sticky left-0 bg-navy-900 text-[11px] uppercase tracking-wider border-b border-navy-800 whitespace-nowrap">
+                    Revised Target (To Hit)
+                  </td>
+                  {grandSummary.hourlyRollup.map((h) => (
+                    <td
+                      key={h.hourNo}
+                      className={cn(
+                        'px-4 py-2.5 text-right tabular-nums border-b border-navy-800 whitespace-nowrap',
+                        h.carryIn > 0 ? 'text-amber-300' : 'text-white',
+                      )}
+                    >
+                      {formatNumber(h.revisedTarget)}
+                    </td>
+                  ))}
+                  <td className="px-4 py-2.5 text-right bg-navy-950 tabular-nums border-b border-navy-800 whitespace-nowrap text-amber-200">
+                    {formatNumber(grandSummary.totalBaseTarget)}
+                  </td>
+                </tr>
+
+                {/* Net Balance / Carry-Out */}
+                <tr className="bg-white">
+                  <td className="table-td sticky left-0 bg-white font-semibold text-navy-900">
+                    Hour Balance / Carry-Out
+                  </td>
+                  {grandSummary.hourlyRollup.map((h) => (
+                    <td key={h.hourNo} className="table-td text-right tabular-nums font-bold">
+                      {h.balance === null ? (
+                        <span className="text-[10px] font-medium text-slate-400">Pending</span>
+                      ) : h.balance < 0 ? (
+                        <span className="text-rose-600">{formatNumber(h.balance)}</span>
+                      ) : h.balance > 0 ? (
+                        <span className="text-emerald-600">+{formatNumber(h.balance)}</span>
+                      ) : (
+                        <span className="text-emerald-600">0 ✓</span>
+                      )}
+                    </td>
+                  ))}
+                  <td
+                    className={cn(
+                      'table-td text-right bg-slate-50 tabular-nums font-extrabold',
+                      grandSummary.totalVariance < 0
+                        ? 'text-rose-600'
+                        : grandSummary.totalVariance > 0
+                          ? 'text-emerald-600'
+                          : 'text-slate-600',
+                    )}
+                  >
+                    {grandSummary.totalVariance > 0
+                      ? `+${formatNumber(grandSummary.totalVariance)}`
+                      : formatNumber(grandSummary.totalVariance)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

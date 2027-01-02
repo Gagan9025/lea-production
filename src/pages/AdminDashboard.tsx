@@ -56,18 +56,18 @@ export const AdminDashboard: React.FC = () => {
     >
       {activeTab === 'overview' && (
         <div className="space-y-6">
+          <ZoneHourlyTotalMatrix
+            onOpenLine={(lineId) => {
+              setDrillLineId(lineId);
+              setActiveTab('hourly');
+            }}
+          />
           <OverviewAnalytics
             onOpenLine={(lineId) => {
               setDrillLineId(lineId);
               setActiveTab('hourly');
             }}
             onOpenApprovals={() => setActiveTab('approvals')}
-          />
-          <ZoneHourlyTotalMatrix
-            onOpenLine={(lineId) => {
-              setDrillLineId(lineId);
-              setActiveTab('hourly');
-            }}
           />
         </div>
       )}
